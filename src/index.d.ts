@@ -4,6 +4,14 @@ export interface SelagraphEngine {
   version(): string;
   /** Parse a document: `{ ok: true }` or `{ ok: false, diagnostics: [...] }`. */
   parse(source: string): unknown;
+  /** Parse a document and return its model graph: `{ ok: true, graph: {...} }`. */
+  parseJson(source: string): unknown;
+  /** Read a document and evaluate its assertions: `{ ok: true, diagnostics: [] }`. */
+  check(source: string): unknown;
+  /** Evaluate a document: `{ ok: true, graph: {...} }`. */
+  evaluate(source: string, options?: unknown): unknown;
+  /** Project a document to a target (`json` today): `{ ok: true, output: "..." }`. */
+  project(source: string, target: string): unknown;
 }
 
 export function load(options?: { wasm?: string }): Promise<SelagraphEngine>;
