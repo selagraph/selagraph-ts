@@ -11,7 +11,13 @@
       "default": "./src/index.mjs"
     }
   },
-  "files": ["src/", "vendor/selagraph.wasm", "README.md", "LICENSE"],
+  "files": [
+    "src/",
+    "vendor/selagraph.js",
+    "vendor/selagraph_bg.wasm",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build:wasm": "bash scripts/build-wasm.sh",
     "test": "node --test test/*.test.mjs"
