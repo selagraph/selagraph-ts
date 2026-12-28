@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the engine
+        uses: actions/checkout@v4
+        with:
+          repository: selagraph/selagraph-rs
+          path: .selagraph-rs
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the wasm engine
+        run: SELAGRAPH_RS=.selagraph-rs bash scripts/build-wasm.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm test
