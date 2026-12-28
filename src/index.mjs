@@ -27,7 +27,14 @@ function readCString(memory, ptr) {
  * Load the engine from its wasm build.
  *
  * @param {{ wasm?: string }} [options]
- * @returns {Promise<{ version(): string, parse(source: string): unknown }>}
+ * @returns {Promise<{
+ *   version(): string,
+ *   parse(source: string): unknown,
+ *   parseJson(source: string): unknown,
+ *   check(source: string): unknown,
+ *   evaluate(source: string, options?: unknown): unknown,
+ *   project(source: string, target: string): unknown,
+ * }>}
  */
 export async function load(options = {}) {
   const wasmPath =
@@ -41,8 +48,40 @@ export async function load(options = {}) {
     selagraph_alloc,
     selagraph_free,
     selagraph_parse,
+    selagraph_parse_json,
+    selagraph_check,
+    selagraph_evaluate,
+    selagraph_project,
     selagraph_string_free,
   } = wasm;
+
+  const encoder = new TextEncoder();
+
+  function writeCString(text) {
+    const bytes = encoder.encode(text);
+    const ptr = selagraph_alloc(bytes.length + 1);
+    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
+    new Uint8Array(memory.buffer, ptr + bytes.length, 1)[0] = 0;
+    return { ptr, length: bytes.length + 1 };
+  }
+
+  function invoke(handler, sources) {
+    const written = sources.map((source) => (source == null ? null : writeCString(source)));
+    let outPtr;
+    try {
+      outPtr = handler(...written.map((item) => (item ? item.ptr : 0)));
+    } finally {
+      for (const item of written) {
+        if (item) selagraph_free(item.ptr, item.length);
+      }
+    }
+    if (!outPtr) throw new Error("the engine refused the source");
+    try {
+      return JSON.parse(readCString(memory, outPtr));
+    } finally {
+      selagraph_string_free(outPtr);
+    }
+  }
 
   return {
     version() {
@@ -50,20 +89,26 @@ export async function load(options = {}) {
     },
 
     parse(source) {
-      const input = new TextEncoder().encode(source);
-      const inPtr = selagraph_alloc(input.length + 1);
-      new Uint8Array(memory.buffer, inPtr, input.length).set(input);
-      new Uint8Array(memory.buffer, inPtr + input.length, 1)[0] = 0;
+      return invoke(selagraph_parse, [source]);
+    },
 
-      const outPtr = selagraph_parse(inPtr);
-      selagraph_free(inPtr, input.length + 1);
-      if (!outPtr) throw new Error("the engine refused the source");
+    parseJson(source) {
+      return invoke(selagraph_parse_json, [source]);
+    },
 
-      try {
-        return JSON.parse(readCString(memory, outPtr));
-      } finally {
-        selagraph_string_free(outPtr);
-      }
+    check(source) {
+      return invoke(selagraph_check, [source]);
+    },
+
+    evaluate(source, options) {
+      return invoke(selagraph_evaluate, [
+        source,
+        options == null ? null : JSON.stringify(options),
+      ]);
+    },
+
+    project(source, target) {
+      return invoke(selagraph_project, [source, target]);
     },
   };
 }
