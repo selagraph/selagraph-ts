@@ -30,4 +30,12 @@ fi
 mkdir -p vendor
 wasm-bindgen --target web --out-dir vendor --out-name selagraph \
   "$rs/target/wasm32-unknown-unknown/release/selagraph.wasm"
-echo "vendored vendor/selagraph.js and vendor/selagraph_bg.wasm"
+
+# Record the checksum of the vendored wasm beside it, in the sha256sum
+# format so `sha256sum -c selagraph_bg.wasm.sha256` verifies it.
+if command -v sha256sum >/dev/null 2>&1; then
+  ( cd vendor && sha256sum selagraph_bg.wasm > selagraph_bg.wasm.sha256 )
+else
+  ( cd vendor && shasum -a 256 selagraph_bg.wasm > selagraph_bg.wasm.sha256 )
+fi
+echo "vendored vendor/selagraph.js, vendor/selagraph_bg.wasm and vendor/selagraph_bg.wasm.sha256"
