@@ -51,3 +51,14 @@ test("fmt returns the canonical text", () => {
   assert.equal(typeof result.text, "string");
   assert.match(result.text, /~~ Scope/);
 });
+
+test(
+  "test runs the conformance suite when SELAGRAPH_SUITE is set",
+  { skip: !process.env.SELAGRAPH_SUITE },
+  () => {
+    const result = engine.test(process.env.SELAGRAPH_SUITE);
+    assert.equal(result.ok, true);
+    assert.equal(result.failed, 0);
+    assert.ok(result.passed > 0);
+  },
+);

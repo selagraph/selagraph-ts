@@ -8,8 +8,8 @@
 // glue wasm-bindgen generates over the build (vendor/selagraph.js): initSync
 // instantiates the wasm with its imports and returns the engine exports.
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { initSync } from "../vendor/selagraph.js";
@@ -21,6 +21,20 @@ function readCString(memory, ptr) {
   let end = ptr;
   while (view[end] !== 0) end += 1;
   return decoder.decode(view.subarray(ptr, end));
+}
+
+// The suite files of a conformance directory as `relative path → text`; the
+// wasm build has no filesystem, so the suite is passed to the engine in memory.
+function readSuite(directory, root, files = {}) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      readSuite(full, root, files);
+    } else if (entry.isFile()) {
+      files[relative(root, full).split(sep).join("/")] = readFileSync(full, "utf8");
+    }
+  }
+  return files;
 }
 
 /**
@@ -35,6 +49,7 @@ function readCString(memory, ptr) {
  *   evaluate(source: string, options?: unknown): unknown,
  *   project(source: string, target: string): unknown,
  *   fmt(source: string): unknown,
+ *   test(suiteDir: string): unknown,
  * }>}
  */
 export async function load(options = {}) {
@@ -54,6 +69,7 @@ export async function load(options = {}) {
     selagraph_evaluate,
     selagraph_project,
     selagraph_fmt,
+    selagraph_test_files,
     selagraph_string_free,
   } = wasm;
 
@@ -115,6 +131,10 @@ export async function load(options = {}) {
 
     fmt(source) {
       return invoke(selagraph_fmt, [source]);
+    },
+
+    test(suiteDir) {
+      return invoke(selagraph_test_files, [JSON.stringify(readSuite(suiteDir, suiteDir))]);
     },
   };
 }

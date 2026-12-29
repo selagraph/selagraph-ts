@@ -14,6 +14,8 @@ export interface SelagraphEngine {
   project(source: string, target: string): unknown;
   /** Format a document to its canonical form: `{ ok: true, text: "..." }`. */
   fmt(source: string): unknown;
+  /** Run the conformance suite in a directory: `{ ok: true, passed, failed, failures }`. */
+  test(suiteDir: string): unknown;
 }
 
 export function load(options?: { wasm?: string }): Promise<SelagraphEngine>;
