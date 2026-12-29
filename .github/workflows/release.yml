@@ -1,0 +1,43 @@
+# Publish selagraph to npm with Trusted Publishing (GitHub Actions OIDC).
+#
+# The npm trusted-publisher configuration on the package names this
+# repository, this workflow file (`release.yml`) and the `npm` environment;
+# the job proves its identity with `id-token: write` and publishes without
+# a token.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the engine
+        uses: actions/checkout@v4
+        with:
+          repository: selagraph/selagraph-rs
+          path: .selagraph-rs
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the wasm engine
+        run: SELAGRAPH_RS=.selagraph-rs bash scripts/build-wasm.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Use npm 11.5.1 or later (trusted publishing)
+        run: npm install -g npm@latest
+      - run: npm test
+      - name: Publish to npm
+        run: npm publish --access public
