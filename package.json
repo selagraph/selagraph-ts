@@ -15,6 +15,7 @@
     "src/",
     "vendor/selagraph.js",
     "vendor/selagraph_bg.wasm",
+    "vendor/selagraph_bg.wasm.sha256",
     "README.md",
     "LICENSE"
   ],

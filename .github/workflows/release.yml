@@ -22,16 +22,22 @@ jobs:
     environment: npm
     steps:
       - uses: actions/checkout@v4
-      - name: Check out the engine
+      - name: Read the engine release tag from package.json
+        id: engine
+        run: echo "tag=selagraph-v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Check out the engine at its release tag
         uses: actions/checkout@v4
         with:
           repository: selagraph/selagraph-rs
           path: .selagraph-rs
+          ref: ${{ steps.engine.outputs.tag }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
       - name: Build the wasm engine
         run: SELAGRAPH_RS=.selagraph-rs bash scripts/build-wasm.sh
+      - name: Verify the vendored wasm checksum
+        run: cd vendor && sha256sum -c selagraph_bg.wasm.sha256
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

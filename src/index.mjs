@@ -34,6 +34,7 @@ function readCString(memory, ptr) {
  *   check(source: string): unknown,
  *   evaluate(source: string, options?: unknown): unknown,
  *   project(source: string, target: string): unknown,
+ *   fmt(source: string): unknown,
  * }>}
  */
 export async function load(options = {}) {
@@ -52,6 +53,7 @@ export async function load(options = {}) {
     selagraph_check,
     selagraph_evaluate,
     selagraph_project,
+    selagraph_fmt,
     selagraph_string_free,
   } = wasm;
 
@@ -109,6 +111,10 @@ export async function load(options = {}) {
 
     project(source, target) {
       return invoke(selagraph_project, [source, target]);
+    },
+
+    fmt(source) {
+      return invoke(selagraph_fmt, [source]);
     },
   };
 }

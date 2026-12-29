@@ -12,6 +12,8 @@ export interface SelagraphEngine {
   evaluate(source: string, options?: unknown): unknown;
   /** Project a document to a target (`json` today): `{ ok: true, output: "..." }`. */
   project(source: string, target: string): unknown;
+  /** Format a document to its canonical form: `{ ok: true, text: "..." }`. */
+  fmt(source: string): unknown;
 }
 
 export function load(options?: { wasm?: string }): Promise<SelagraphEngine>;

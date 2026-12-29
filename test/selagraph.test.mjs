@@ -44,3 +44,10 @@ test("project returns the json output", () => {
   assert.equal(result.ok, true);
   assert.match(result.output, /iso-standard\.section\.scope/);
 });
+
+test("fmt returns the canonical text", () => {
+  const result = engine.fmt("~~ Scope\ntype:   iso-standard.section.scope\n");
+  assert.equal(result.ok, true);
+  assert.equal(typeof result.text, "string");
+  assert.match(result.text, /~~ Scope/);
+});
