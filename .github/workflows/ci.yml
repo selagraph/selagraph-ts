@@ -15,6 +15,7 @@ jobs:
         with:
           repository: selagraph/selagraph-rs
           path: .selagraph-rs
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -24,3 +25,5 @@ jobs:
         with:
           node-version: "20"
       - run: npm test
+        env:
+          SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
