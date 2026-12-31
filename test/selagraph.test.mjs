@@ -120,6 +120,27 @@ test("evaluate returns the evaluated graph", () => {
   assert.match(JSON.stringify(result.graph), /There are 1 sections\./);
 });
 
+test("evaluate applies inputs and limits and accepts serialized options", () => {
+  const source = "~~ Scope\ntype: iso-standard.section.scope\n\nvalue: = name\n";
+  const value = engine.evaluate(source, { inputs: { name: "World" } });
+  assert.equal(value.ok, true, JSON.stringify(value));
+  assert.ok(JSON.stringify(value.graph).includes("World"));
+  const serialized = engine.evaluate(source, JSON.stringify({ inputs: { name: "World" } }));
+  assert.equal(serialized.ok, true, JSON.stringify(serialized));
+  assert.ok(JSON.stringify(serialized.graph).includes("World"));
+
+  const limited = engine.evaluate(
+    "~~ Scope\ntype: iso-standard.section.scope\n\n{ count(sections) }\n",
+    { limits: { steps: 1 } },
+  );
+  assert.equal(limited.ok, false);
+  assert.equal(limited.diagnostics[0].code, "SG-Eval-001");
+
+  const bad = engine.evaluate("~~ Scope\ntype: iso-standard.section.scope\n", { nope: true });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /unknown evaluate option/);
+});
+
 test("project writes the targets and reports unknown targets", () => {
   const source = "~~ Scope\ntype: iso-standard.section.scope\n";
   const json = engine.project(source, "json");
@@ -176,6 +197,224 @@ test("roundTrip reports a lossless canonical round trip", () => {
   assert.equal(broken.diagnostics[0].code, "SG-Lex-002");
 });
 
+test("diff reports equal and changed graphs", () => {
+  const left = "{\ntype: probe.clause\nid: clause-7\nobligation: recommended\n}\n";
+  const right = "{\ntype: probe.clause\nid: clause-7\nobligation: normative\n}\n";
+  assert.deepEqual(engine.diff(left, left), { ok: true, equal: true, diff: [] });
+  const changed = engine.diff(left, right);
+  assert.equal(changed.ok, true);
+  assert.equal(changed.equal, false);
+  assert.equal(changed.diff[0].kind, "slot-changed");
+  assert.equal(changed.diff[0].target, "document.#clause-7");
+  assert.equal(changed.diff[0].slot, "obligation");
+  assert.equal(changed.diff[0].from, "recommended");
+  assert.equal(changed.diff[0].to, "normative");
+  const broken = engine.diff(left, "{\ntype: note\n");
+  assert.equal(broken.ok, false);
+  assert.equal(broken.diagnostics[0].code, "SG-Lex-002");
+});
+
+test("merge applies one-sided changes, reports and resolves conflicts", () => {
+  const base = "{\ntype: probe.clause\nid: clause-7\nobligation: recommended\n}\n";
+  const ours = "{\ntype: probe.clause\nid: clause-7\nobligation: normative\n}\n";
+  const theirs = "{\ntype: probe.clause\nid: clause-7\nobligation: may\n}\n";
+  const clean = engine.merge(base, ours, base);
+  assert.equal(clean.ok, true);
+  assert.deepEqual(clean.conflicts, []);
+  assert.ok(clean.text.includes("normative"));
+  assert.equal(clean.document.content[0].slots.obligation, "normative");
+
+  const conflicted = engine.merge(base, ours, theirs);
+  assert.equal(conflicted.ok, false);
+  assert.equal(conflicted.diagnostics[0].code, "SG-Diff-002");
+  assert.equal(conflicted.conflicts[0].id, "conflict-1");
+  assert.equal(conflicted.conflicts[0].ours, "normative");
+  assert.equal(conflicted.conflicts[0].theirs, "may");
+  assert.equal(conflicted.conflicts[0].resolution, null);
+
+  const resolved = engine.merge(base, ours, theirs, "ours");
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.conflicts[0].resolution, "ours");
+  assert.ok(resolved.text.includes("normative"));
+
+  const nullPolicy = engine.merge(base, ours, base, null);
+  assert.equal(nullPolicy.ok, true);
+
+  const error = engine.merge(base, ours, theirs, "mine");
+  assert.equal(error.ok, false);
+  assert.match(error.error, /unknown merge policy/);
+});
+
+test("review lists annotations, validates states and accepts a baseline", () => {
+  const source =
+    "review(name: ISO, date: 20170101) {\n  target: #change-1\n  state: open\n  text: A note.\n}\n";
+  const value = engine.review(null, source);
+  assert.equal(value.ok, true);
+  assert.equal(value.reviews[0].reviewer, "ISO");
+  assert.equal(value.reviews[0].date, "20170101");
+  assert.equal(value.reviews[0].target, "#change-1");
+  assert.equal(value.reviews[0].state, "open");
+  assert.equal(value.reviews[0].text, "A note.");
+
+  const alone = engine.review(source, null);
+  assert.equal(alone.ok, true);
+  assert.equal(alone.reviews[0].state, "open");
+  assert.equal(alone.equal, undefined);
+
+  const invalid =
+    "{\ntype: review\nid: review-1\ntarget: #change-1\nstate: pending\ntext: A note.\n}\n";
+  const diagnosed = engine.review(null, invalid);
+  assert.equal(diagnosed.ok, false);
+  assert.equal(diagnosed.diagnostics[0].code, "SG-Diff-003");
+  assert.equal(diagnosed.reviews[0].state, "pending");
+
+  const base = "~~ Scope\ntype: iso-standard.section.scope\n";
+  const withDiff = engine.review(base, source);
+  assert.equal(withDiff.ok, true);
+  assert.equal(withDiff.equal, false);
+  assert.ok(Array.isArray(withDiff.diff));
+  assert.ok(withDiff.diff.length > 0);
+});
+
+test("convert imports and projects surfaces", () => {
+  const imported = engine.convert("# Title\n\nBody.\n", "markdown");
+  assert.equal(imported.ok, true);
+  assert.ok(imported.text.length > 0);
+  assert.ok(Array.isArray(imported.losses));
+  assert.ok(Array.isArray(imported.diagnostics));
+
+  const importedDefault = engine.convert("# Title\n\nBody.\n", "markdown", null);
+  assert.equal(importedDefault.ok, true);
+  assert.equal(importedDefault.text, imported.text);
+
+  const source = "~~ Scope\ntype: iso-standard.section.scope\n\nBody.\n";
+  const projected = engine.convert(source, "sel", "markdown");
+  assert.equal(projected.ok, true);
+  assert.ok(projected.text.includes("Body"));
+
+  const error = engine.convert(source, "nope");
+  assert.equal(error.ok, false);
+  assert.match(error.error, /unknown surface/);
+
+  const unsupported = engine.convert(source, "sel", "pandoc-json");
+  assert.equal(unsupported.ok, false);
+  assert.equal(unsupported.diagnostics[0].code, "SG-Unresolved-006");
+});
+
+test("render serves theme, highlight, stream, source map and binary output", () => {
+  const source =
+    '~~ Code\ntype: iso-standard.section.scope\n\n{\ntype: code\nsurface: ruby\n\nputs "Hello"\n}\n';
+  const plain = engine.render(source, "json");
+  assert.equal(plain.ok, true);
+  assert.ok(plain.output.includes("iso-standard.section.scope"));
+  assert.deepEqual(plain.losses, []);
+
+  const styled = engine.render(source, "html", { theme: "dark", highlight: true });
+  assert.equal(styled.ok, true, JSON.stringify(styled));
+  assert.ok(styled.output.includes("<style"));
+  assert.ok(styled.output.includes("color-scheme: dark"));
+  assert.ok(styled.output.includes("tok-"));
+
+  const serialized = engine.render(
+    source,
+    "html",
+    JSON.stringify({ theme: "dark", highlight: true }),
+  );
+  assert.equal(serialized.ok, true, JSON.stringify(serialized));
+  assert.equal(serialized.output, styled.output);
+
+  const streamed = engine.render(source, "html", {
+    theme: "dark",
+    highlight: true,
+    stream: true,
+  });
+  assert.equal(streamed.ok, true);
+  assert.equal(streamed.output, styled.output);
+  assert.ok(streamed.chunks.length > 0);
+  assert.ok(streamed.chunks.every((chunk) => typeof chunk.event === "string"));
+
+  const mapped = engine.render(source, "html", { source_map: true });
+  assert.equal(mapped.ok, true);
+  assert.equal(mapped.source_map.target, "html");
+  assert.ok(mapped.source_map.entries.length > 0);
+
+  const both = engine.render(source, "html", { stream: true, source_map: true });
+  assert.equal(both.ok, false);
+  assert.match(both.error, /cannot be combined/);
+
+  const optionError = engine.render(source, "html", { nope: true });
+  assert.equal(optionError.ok, false);
+  assert.match(optionError.error, /unknown render option/);
+
+  const targetError = engine.render(source, "rxl");
+  assert.equal(targetError.ok, false);
+  assert.equal(targetError.diagnostics[0].code, "SG-Unresolved-006");
+
+  const pdf = engine.render(source, "pdf");
+  assert.equal(pdf.ok, true);
+  assert.ok(
+    pdf.output.startsWith("%PDF-1.4") ||
+      (pdf.output === null && pdf.output_hex.startsWith("25504446")),
+    JSON.stringify(pdf),
+  );
+
+  const broken = engine.render("{\ntype: note\n", "json", { locale: "fr" });
+  assert.equal(broken.ok, false);
+  assert.equal(broken.diagnostics[0].code, "SG-Lex-002");
+  assert.match(broken.diagnostics[0].message, /accolades/);
+});
+
+test("protect and verifyChain report SG-Security-010 on wasm security declarations", () => {
+  const plain = "~~ Scope\ntype: iso-standard.section.scope\n";
+  const protectedPlain = engine.protect(plain);
+  assert.equal(protectedPlain.ok, true, JSON.stringify(protectedPlain));
+  assert.equal(protectedPlain.classifications.document, "public");
+  assert.deepEqual(protectedPlain.anchors, []);
+  assert.deepEqual(protectedPlain.muted, {});
+  assert.ok(protectedPlain.output.includes("iso-standard.section.scope"));
+
+  const protectedText = engine.protect(plain, { target: "text" });
+  assert.equal(protectedText.ok, true, JSON.stringify(protectedText));
+  assert.equal(protectedText.target, "text");
+
+  const protectedOptions = engine.protect(plain, JSON.stringify({ target: "json" }));
+  assert.equal(protectedOptions.ok, true, JSON.stringify(protectedOptions));
+
+  const verifiedPlain = engine.verifyChain(plain);
+  assert.deepEqual(verifiedPlain, { ok: true, anchors: [] });
+  assert.equal(typeof engine.verify_chain, "function");
+  assert.deepEqual(engine.verify_chain(plain), verifiedPlain);
+  assert.deepEqual(engine.verifyChain(plain, JSON.stringify({})), verifiedPlain);
+
+  const muted = "{\ntype: draft-note\nid: note-1\nsecurity.muted: true\n\nMuted.\n}\n";
+  for (const result of [engine.protect(muted), engine.verifyChain(muted)]) {
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0].code, "SG-Security-010");
+  }
+
+  const error = engine.protect(plain, { nope: true });
+  assert.equal(error.ok, false);
+  assert.match(error.error, /unknown protect option/);
+});
+
+test("lock resolves model imports in memory", () => {
+  assert.deepEqual(engine.installFiles({ "models/m.selm": MODEL }), { ok: true, files: 1 });
+  try {
+    const result = engine.lock(MODEL_SOURCE);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.entries.m.version, "0.0.0");
+    assert.equal(result.entries.m.location, "models/m.selm");
+    assert.match(result.entries.m.checksum, /^sha3-256:[0-9a-f]{64}$/);
+    assert.ok(result.lock.includes("m:"));
+    assert.ok(result.lock.includes("location: models/m.selm"));
+  } finally {
+    assert.deepEqual(engine.installFiles({}), { ok: true, files: 0 });
+  }
+  const empty = engine.lock("~~ Scope\ntype: iso-standard.section.scope\n");
+  assert.equal(empty.ok, true);
+  assert.deepEqual(empty.entries, {});
+});
+
 test("describe and types answer from the built-in vocabulary", () => {
   const description = engine.describe("rice.sample");
   assert.equal(description.ok, true);
@@ -187,7 +426,30 @@ test("describe and types answer from the built-in vocabulary", () => {
   const types = engine.types();
   assert.deepEqual(types, {
     ok: true,
-    types: ["rice.definition", "rice.note", "rice.sample"],
+    types: [
+      "annotation.annotation-section",
+      "annotation.entry",
+      "annotation.hierarchy",
+      "annotation.marker",
+      "annotation.reference",
+      "annotation.registry",
+      "annotation.section",
+      "annotation.text",
+      "annotation.text-block",
+      "cham.annotation",
+      "cham.annotation-section",
+      "cham.book",
+      "cham.frontmatter",
+      "cham.marker",
+      "cham.part",
+      "cham.piece",
+      "cham.reference",
+      "cham.registry",
+      "cham.text-block",
+      "rice.definition",
+      "rice.note",
+      "rice.sample",
+    ],
   });
 
   const documentTypes = engine.types("~~ Scope\ntype: iso-standard.section.scope\n");
