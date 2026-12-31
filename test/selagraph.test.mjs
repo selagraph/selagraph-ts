@@ -149,7 +149,7 @@ test("project writes the targets and reports unknown targets", () => {
   const html = engine.project(source, "html");
   assert.equal(html.ok, true);
   assert.ok(html.output.includes("Scope"), html.output);
-  const unknown = engine.project(source, "rxl");
+  const unknown = engine.project(source, "htmk");
   assert.equal(unknown.ok, false);
   assert.equal(unknown.diagnostics[0].code, "SG-Unresolved-006");
 });
@@ -346,7 +346,7 @@ test("render serves theme, highlight, stream, source map and binary output", () 
   assert.equal(optionError.ok, false);
   assert.match(optionError.error, /unknown render option/);
 
-  const targetError = engine.render(source, "rxl");
+  const targetError = engine.render(source, "htmk");
   assert.equal(targetError.ok, false);
   assert.equal(targetError.diagnostics[0].code, "SG-Unresolved-006");
 
@@ -448,6 +448,7 @@ test("describe and types answer from the built-in vocabulary", () => {
       "cham.piece",
       "cham.reference",
       "cham.registry",
+      "cham.subordinate",
       "cham.text-block",
       "rice.definition",
       "rice.note",
