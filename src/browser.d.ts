@@ -113,6 +113,174 @@ export type MaterializeResult =
   | { ok: true; instances: MaterializedInstance[] }
   | { ok: false; diagnostics: Diagnostic[] };
 
+/** One operation of a semantic diff (Extension 10, *The diff*). */
+export interface ChangeOperation {
+  kind: "node-added" | "node-removed" | "slot-changed" | "content-changed";
+  target: string;
+  type?: string;
+  slot?: string;
+  from?: unknown;
+  to?: unknown;
+}
+
+/** The result of `diff`: the canonical change operations. */
+export type DiffResult =
+  | { ok: true; equal: boolean; diff: ChangeOperation[] }
+  | { ok: false; diagnostics: Diagnostic[] };
+
+/** The policy that resolves a merge conflict. */
+export type MergePolicy = "ours" | "theirs" | "both";
+
+/** One merge conflict (Extension 10, *Three-way merge*). */
+export interface Conflict {
+  id: string;
+  target: string;
+  slot: string | null;
+  ours: unknown;
+  theirs: unknown;
+  resolution: MergePolicy | null;
+}
+
+/** The result of `merge`: the merged document, its conflicts or its diagnostics. */
+export type MergeResult =
+  | { ok: true; conflicts: Conflict[]; text: string; document: unknown }
+  | { ok: false; diagnostics?: Diagnostic[]; conflicts?: Conflict[]; error?: string };
+
+/** One review annotation (Extension 10, *Review annotation*). */
+export interface ReviewAnnotation {
+  path: string;
+  reviewer: string | null;
+  date: string | null;
+  target: string | null;
+  state: string | null;
+  text: string | null;
+}
+
+/** The result of `review`: annotations, validation diagnostics and an optional base diff. */
+export type ReviewResult =
+  | { ok: true; reviews: ReviewAnnotation[]; equal?: boolean; diff?: ChangeOperation[] }
+  | {
+      ok: false;
+      diagnostics?: Diagnostic[];
+      reviews?: ReviewAnnotation[];
+      equal?: boolean;
+      diff?: ChangeOperation[];
+      error?: string;
+    };
+
+/** One loss of a lossy conversion or projection. */
+export interface Loss {
+  path: string;
+  reason: string;
+}
+
+/** The result of `convert`: the converted text, loss report and recovered diagnostics. */
+export type ConvertResult =
+  | { ok: true; text: string; losses: Loss[]; diagnostics: Diagnostic[] }
+  | { ok: false; diagnostics?: Diagnostic[]; error?: string };
+
+/** A source span `{start, end, line, column}`. */
+export interface Span {
+  start: number;
+  end: number;
+  line: number;
+  column: number;
+}
+
+/** One chunk of a streaming render (`render` with `stream: true`). */
+export interface RenderChunk {
+  event: "start" | "node" | "end";
+  path: string;
+  span: Span | null;
+  chunk: string;
+}
+
+/** Security options shared by `render`, `protect` and `verifyChain`. */
+export interface SecurityOptions {
+  view?: "full" | "protected" | "sanitized";
+  holder?: string;
+  capabilities?: Record<string, string | string[]> | string[];
+  keys?: Record<string, string>;
+  now?: string;
+}
+
+/** The options of `render`. */
+export interface RenderOptions extends SecurityOptions {
+  theme?: "default" | "light" | "dark" | "print";
+  highlight?: boolean;
+  stream?: boolean;
+  source_map?: boolean;
+  locale?: string;
+}
+
+/** The result of `render`. */
+export type RenderResult =
+  | {
+      ok: true;
+      output: string | null;
+      output_hex?: string;
+      losses: Loss[];
+      source_map?: unknown;
+      chunks?: RenderChunk[];
+    }
+  | { ok: false; diagnostics?: Diagnostic[]; error?: string };
+
+/** The options of `protect`. */
+export interface ProtectOptions {
+  holder?: string;
+  capabilities?: Record<string, string | string[]> | string[];
+  keys?: Record<string, string>;
+  now?: string;
+  target?: string;
+}
+
+/** The verification status of one chain anchor (Extension 7). */
+export interface AnchorStatus {
+  id: string;
+  path: string;
+  ok: boolean;
+  reason: string | null;
+}
+
+/** The result of `protect`. */
+export type ProtectResult =
+  | {
+      ok: true;
+      target: string;
+      output: string | null;
+      output_hex?: string;
+      classifications: Record<string, string>;
+      anchors: AnchorStatus[];
+      muted: Record<string, string>;
+      protected: string[];
+    }
+  | { ok: false; diagnostics?: Diagnostic[]; error?: string };
+
+/** The options of `verifyChain`. */
+export interface VerifyChainOptions {
+  holder?: string;
+  capabilities?: Record<string, string | string[]> | string[];
+  keys?: Record<string, string>;
+  now?: string;
+}
+
+/** The result of `verifyChain`. */
+export type VerifyChainResult =
+  | { ok: true; anchors: AnchorStatus[] }
+  | { ok: false; diagnostics?: Diagnostic[]; error?: string };
+
+/** One lockfile entry: the resolved version, location and checksum (Extension 1). */
+export interface LockEntry {
+  version: string;
+  location: string;
+  checksum: string;
+}
+
+/** The result of `lock`: the lockfile text and entries, computed in memory. */
+export type LockResult =
+  | { ok: true; lock: string; entries: Record<string, LockEntry> }
+  | { ok: false; diagnostics: Diagnostic[] };
+
 /** The result of `installFiles`: the number of files installed. */
 export type InstallFilesResult =
   | { ok: true; files: number }
@@ -148,6 +316,44 @@ export interface SelagraphEngine {
   evaluate(source: string, options?: unknown): EvaluateResult;
   /** Project a document to a target (see `TARGETS`). */
   project(source: string, target: string): ProjectResult;
+  /** The semantic diff of two documents (Extension 10). */
+  diff(base: string, source: string): DiffResult;
+  /** Three-way merge of two documents against a common base (Extension 10). */
+  merge(
+    base: string,
+    ours: string,
+    theirs: string,
+    policy?: MergePolicy | null
+  ): MergeResult;
+  /**
+   * The review annotations of a document (Extension 10). `base` is an
+   * optional baseline document: when both are given the result also carries
+   * the diff from `base` to `source`; `review(null, source)` reviews one
+   * document.
+   */
+  review(base: string | null, source: string | null): ReviewResult;
+  /** Convert a document between surfaces (Extension 2). */
+  convert(source: string, from: string, to?: string | null): ConvertResult;
+  /** Render a document to a projection target with render options. */
+  render(
+    source: string,
+    target: string,
+    options?: RenderOptions | string | null
+  ): RenderResult;
+  /** Run the Extension 7 protection pipeline (SG-Security-010 on wasm). */
+  protect(source: string, options?: ProtectOptions | string | null): ProtectResult;
+  /** Verify the chain anchors of a document (SG-Security-010 on wasm). */
+  verifyChain(
+    source: string,
+    options?: VerifyChainOptions | string | null
+  ): VerifyChainResult;
+  /** The snake_case alias of `verifyChain`. */
+  verify_chain(
+    source: string,
+    options?: VerifyChainOptions | string | null
+  ): VerifyChainResult;
+  /** Resolve model imports into lockfile content in memory (no file written). */
+  lock(source: string): LockResult;
   /** Format a document to its canonical text. */
   fmt(source: string): FmtResult;
   /** The projection matrix of the document's loaded models (R4). */

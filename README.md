@@ -25,7 +25,7 @@ a directory helper over the in-memory `testFiles` verb.
 import { load } from "selagraph";
 
 const engine = await load();               // or load({ wasm: "/path/to/selagraph_bg.wasm" })
-engine.version();                          // "0.0.17"
+engine.version();                          // "0.0.18"
 engine.parse("~~ Scope\ntype: x.y\n");     // { ok: false, diagnostics: [...] }
 ```
 
@@ -55,8 +55,16 @@ Every wasm-exported C ABI verb is bound in both entries:
 | `parseJson(source)` / `parse_json(source)` | `selagraph_parse_json` | `{ ok: true, graph }` or diagnostics |
 | `check(source)` | `selagraph_check` | `{ ok: true, diagnostics: [] }` or diagnostics |
 | `diagnostics(source)` | `selagraph_diagnostics` | parse recovery, then static check and evaluation |
-| `evaluate(source, options?)` | `selagraph_evaluate` | `{ ok: true, graph }` or diagnostics |
+| `evaluate(source, options?)` | `selagraph_evaluate` | `{ ok: true, graph }` or diagnostics; options carry `limits` and `inputs` |
 | `project(source, target)` | `selagraph_project` | `{ ok: true, output }` or diagnostics |
+| `diff(base, source)` | `selagraph_diff` | `{ ok: true, equal, diff }` (Extension 10) |
+| `merge(base, ours, theirs, policy?)` | `selagraph_merge` | `{ ok: true, conflicts, text, document }` or unresolved conflicts |
+| `review(base, source)` | `selagraph_review` | `{ ok: true, reviews }`, with `equal`/`diff` when a baseline is given |
+| `convert(source, from, to?)` | `selagraph_convert` | `{ ok: true, text, losses, diagnostics }` (Extension 2) |
+| `render(source, target, options?)` | `selagraph_render` | `{ ok: true, output, losses }`, with `source_map` or `chunks` |
+| `protect(source, options?)` | `selagraph_protect` | `{ ok: true, target, output, classifications, anchors, muted, protected }` |
+| `verifyChain(source, options?)` / `verify_chain(source, options?)` | `selagraph_verify_chain` | `{ ok: true, anchors }` |
+| `lock(source)` | `selagraph_lock` | `{ ok: true, lock, entries }` (lockfile content in memory) |
 | `fmt(source)` | `selagraph_fmt` | `{ ok: true, text }` or diagnostics |
 | `matrix(source)` | `selagraph_matrix` | `{ ok: true, matrix }` (R4 projection matrix) |
 | `roundTrip(source)` / `round_trip(source)` | `selagraph_round_trip` | `{ ok: true, lossless, differences }` |
@@ -68,18 +76,22 @@ Every wasm-exported C ABI verb is bound in both entries:
 | `test(suiteDir)` | reads the directory into `testFiles` | Node entry only |
 
 `files` in `installFiles` and `testFiles` is a map of path to text (or that map
-already serialized as a JSON string).
+already serialized as a JSON string). `options` in `evaluate`, `render`,
+`protect` and `verifyChain` is an options object (or that object already
+serialized as a JSON string); the optional arguments `policy` in `merge` and
+`to` in `convert` may be omitted or `null`, and `review(null, source)` reviews
+one document without a baseline.
 
 ## Engine version pin
 
 The package pins the engine release it embeds in `package.json`:
 
 ```json
-"selagraphEngineVersion": "0.0.17"
+"selagraphEngineVersion": "0.0.18"
 ```
 
 CI and the release workflow read that field and check out
-`selagraph/selagraph-rs` at `selagraph-v0.0.17`; the built wasm is verified to
+`selagraph/selagraph-rs` at `selagraph-v0.0.18`; the built wasm is verified to
 report that version (`npm run verify:engine`). The npm package version is
 independent of the engine version.
 
@@ -99,6 +111,8 @@ The specification is the Core and Extension series at
 ## Status
 
 All engine C ABI verbs are bound in both the Node and browser entries against
-engine 0.0.17; the wasm is vendored at build/publish time. The conformance
+engine 0.0.18; the wasm is vendored at build/publish time. The conformance
 suite runs in memory through `testFiles` / `test` (175 cases against the current
-suite).
+suite). On WebAssembly targets `protect` and `verifyChain` return
+`SG-Security-010` for a document with security declarations, as the engine's
+security stubs do.
