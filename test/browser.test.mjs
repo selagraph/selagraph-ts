@@ -147,6 +147,7 @@ test("matrix, roundTrip, describe, types, materialize and installFiles work in t
       "cham.piece",
       "cham.reference",
       "cham.registry",
+      "cham.subordinate",
       "cham.text-block",
       "rice.definition",
       "rice.note",
@@ -327,7 +328,7 @@ test("render serves theme, highlight, stream, source map and binary output", () 
   assert.equal(optionError.ok, false);
   assert.match(optionError.error, /unknown render option/);
 
-  const targetError = engine.render(source, "rxl");
+  const targetError = engine.render(source, "htmk");
   assert.equal(targetError.ok, false);
   assert.equal(targetError.diagnostics[0].code, "SG-Unresolved-006");
 
@@ -345,7 +346,7 @@ test("render serves theme, highlight, stream, source map and binary output", () 
   assert.match(broken.diagnostics[0].message, /accolades/);
 });
 
-test("protect and verifyChain report SG-Security-010 on wasm security declarations", () => {
+test("protect and verifyChain run the cryptographic pipeline on wasm", () => {
   const plain = "~~ Scope\ntype: iso-standard.section.scope\n";
   const protectedPlain = engine.protect(plain);
   assert.equal(protectedPlain.ok, true, JSON.stringify(protectedPlain));
@@ -368,10 +369,13 @@ test("protect and verifyChain report SG-Security-010 on wasm security declaratio
   assert.deepEqual(engine.verifyChain(plain, JSON.stringify({})), verifiedPlain);
 
   const muted = "{\ntype: draft-note\nid: note-1\nsecurity.muted: true\n\nMuted.\n}\n";
-  for (const result of [engine.protect(muted), engine.verifyChain(muted)]) {
-    assert.equal(result.ok, false);
-    assert.equal(result.diagnostics[0].code, "SG-Security-010");
-  }
+  const protectedMuted = engine.protect(muted);
+  assert.equal(protectedMuted.ok, true, JSON.stringify(protectedMuted));
+  const addresses = Object.values(protectedMuted.muted);
+  assert.equal(addresses.length, 1, JSON.stringify(protectedMuted.muted));
+  assert.match(addresses[0], /^[0-9a-f]{64}$/);
+  assert.ok(!protectedMuted.output.includes("Muted."), protectedMuted.output);
+  assert.deepEqual(engine.verifyChain(muted), { ok: true, anchors: [] });
 
   const error = engine.protect(plain, { nope: true });
   assert.equal(error.ok, false);

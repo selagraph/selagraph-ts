@@ -1,7 +1,7 @@
 {
   "name": "selagraph",
   "version": "0.0.7",
-  "selagraphEngineVersion": "0.0.18",
+  "selagraphEngineVersion": "0.0.19",
   "description": "TypeScript runtime for Selagraph — the one engine, bound through its wasm build",
   "type": "module",
   "main": "./src/index.mjs",
