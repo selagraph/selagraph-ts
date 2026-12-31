@@ -25,7 +25,7 @@ a directory helper over the in-memory `testFiles` verb.
 import { load } from "selagraph";
 
 const engine = await load();               // or load({ wasm: "/path/to/selagraph_bg.wasm" })
-engine.version();                          // "0.0.16"
+engine.version();                          // "0.0.17"
 engine.parse("~~ Scope\ntype: x.y\n");     // { ok: false, diagnostics: [...] }
 ```
 
@@ -75,11 +75,11 @@ already serialized as a JSON string).
 The package pins the engine release it embeds in `package.json`:
 
 ```json
-"selagraphEngineVersion": "0.0.16"
+"selagraphEngineVersion": "0.0.17"
 ```
 
 CI and the release workflow read that field and check out
-`selagraph/selagraph-rs` at `selagraph-v0.0.16`; the built wasm is verified to
+`selagraph/selagraph-rs` at `selagraph-v0.0.17`; the built wasm is verified to
 report that version (`npm run verify:engine`). The npm package version is
 independent of the engine version.
 
@@ -99,6 +99,6 @@ The specification is the Core and Extension series at
 ## Status
 
 All engine C ABI verbs are bound in both the Node and browser entries against
-engine 0.0.16; the wasm is vendored at build/publish time. The conformance
-suite runs in memory through `testFiles` / `test` (61 cases against the current
+engine 0.0.17; the wasm is vendored at build/publish time. The conformance
+suite runs in memory through `testFiles` / `test` (175 cases against the current
 suite).
