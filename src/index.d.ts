@@ -1,21 +1,41 @@
-/** The wasm-bound Selagraph engine. */
-export interface SelagraphEngine {
-  /** The version of the engine. */
-  version(): string;
-  /** Parse a document: `{ ok: true }` or `{ ok: false, diagnostics: [...] }`. */
-  parse(source: string): unknown;
-  /** Parse a document and return its model graph: `{ ok: true, graph: {...} }`. */
-  parseJson(source: string): unknown;
-  /** Read a document and evaluate its assertions: `{ ok: true, diagnostics: [] }`. */
-  check(source: string): unknown;
-  /** Evaluate a document: `{ ok: true, graph: {...} }`. */
-  evaluate(source: string, options?: unknown): unknown;
-  /** Project a document to a target (`json` today): `{ ok: true, output: "..." }`. */
-  project(source: string, target: string): unknown;
-  /** Format a document to its canonical form: `{ ok: true, text: "..." }`. */
-  fmt(source: string): unknown;
+// TypeScript declarations for the Node entry of the Selagraph runtime
+// (`selagraph`). The engine verbs are shared with the browser entry
+// (`selagraph/browser`); the Node entry adds the suite-directory helper
+// `test`.
+
+import type { SelagraphEngine as WasmEngine, TestResult } from "./browser.js";
+
+export type {
+  Diagnostic,
+  ParseResult,
+  ParseJsonResult,
+  CheckResult,
+  DiagnosticsResult,
+  EvaluateResult,
+  ProjectResult,
+  FmtResult,
+  MatrixRow,
+  MatrixResult,
+  RoundTripResult,
+  SlotDetail,
+  FieldMapping,
+  Description,
+  DescribeResult,
+  TypesResult,
+  MaterializedInstance,
+  MaterializeResult,
+  InstallFilesResult,
+  ConformanceFailure,
+  TestResult,
+} from "./browser.js";
+
+/** The projection targets the engine serves. */
+export const TARGETS: readonly string[];
+
+/** The wasm-bound Selagraph engine, plus the Node suite-directory helper. */
+export interface SelagraphEngine extends WasmEngine {
   /** Run the conformance suite in a directory: `{ ok: true, passed, failed, failures }`. */
-  test(suiteDir: string): unknown;
+  test(suiteDir: string): TestResult;
 }
 
 export function load(options?: { wasm?: string }): Promise<SelagraphEngine>;

@@ -10,20 +10,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check out the engine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Read the pinned engine version from package.json
+        id: engine
+        run: echo "version=$(node -p "require('./package.json').selagraphEngineVersion")" >> "$GITHUB_OUTPUT"
+      - name: Check out the engine at its pinned release tag
         uses: actions/checkout@v4
         with:
           repository: selagraph/selagraph-rs
           path: .selagraph-rs
+          ref: selagraph-v${{ steps.engine.outputs.version }}
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
       - name: Build the wasm engine
         run: SELAGRAPH_RS=.selagraph-rs bash scripts/build-wasm.sh
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+      - name: Verify the built wasm reports the pinned engine version
+        run: npm run verify:engine
       - run: npm test
         env:
           SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
