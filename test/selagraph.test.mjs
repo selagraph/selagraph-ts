@@ -426,7 +426,30 @@ test("describe and types answer from the built-in vocabulary", () => {
   const types = engine.types();
   assert.deepEqual(types, {
     ok: true,
-    types: ["rice.definition", "rice.note", "rice.sample"],
+    types: [
+      "annotation.annotation-section",
+      "annotation.entry",
+      "annotation.hierarchy",
+      "annotation.marker",
+      "annotation.reference",
+      "annotation.registry",
+      "annotation.section",
+      "annotation.text",
+      "annotation.text-block",
+      "cham.annotation",
+      "cham.annotation-section",
+      "cham.book",
+      "cham.frontmatter",
+      "cham.marker",
+      "cham.part",
+      "cham.piece",
+      "cham.reference",
+      "cham.registry",
+      "cham.text-block",
+      "rice.definition",
+      "rice.note",
+      "rice.sample",
+    ],
   });
 
   const documentTypes = engine.types("~~ Scope\ntype: iso-standard.section.scope\n");

@@ -128,7 +128,30 @@ test("matrix, roundTrip, describe, types, materialize and installFiles work in t
   assert.equal(description.description.class, "Sample");
   assert.deepEqual(engine.types(), {
     ok: true,
-    types: ["rice.definition", "rice.note", "rice.sample"],
+    types: [
+      "annotation.annotation-section",
+      "annotation.entry",
+      "annotation.hierarchy",
+      "annotation.marker",
+      "annotation.reference",
+      "annotation.registry",
+      "annotation.section",
+      "annotation.text",
+      "annotation.text-block",
+      "cham.annotation",
+      "cham.annotation-section",
+      "cham.book",
+      "cham.frontmatter",
+      "cham.marker",
+      "cham.part",
+      "cham.piece",
+      "cham.reference",
+      "cham.registry",
+      "cham.text-block",
+      "rice.definition",
+      "rice.note",
+      "rice.sample",
+    ],
   });
 
   assert.deepEqual(engine.installFiles({ "models/m.selm": MODEL }), { ok: true, files: 1 });
