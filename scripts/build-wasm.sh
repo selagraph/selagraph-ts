@@ -6,10 +6,14 @@
 #
 # The wasm imports wasm-bindgen glue (getrandom's wasm_js backend brings
 # wasm-bindgen into the module), so the build runs wasm-bindgen over the
-# binary and vendors the generated ES module and the processed wasm:
+# binary and vendors the generated ES module and the processed wasm for the
+# Node entry. The browser entry instantiates the raw wasm build directly (the
+# raw module carries the same C ABI exports with the wasm-bindgen import
+# stubs supplied by src/browser.mjs), so the raw wasm is vendored beside it:
 #
-#   vendor/selagraph.js       the ES module glue (initSync, default init)
-#   vendor/selagraph_bg.wasm  the wasm the glue instantiates
+#   vendor/selagraph.js             the ES module glue (initSync, default init)
+#   vendor/selagraph_bg.wasm        the wasm the glue instantiates
+#   vendor/selagraph.wasm           the raw wasm for the browser entry
 set -euo pipefail
 
 rs="${SELAGRAPH_RS:-../selagraph-rs}"
@@ -30,12 +34,16 @@ fi
 mkdir -p vendor
 wasm-bindgen --target web --out-dir vendor --out-name selagraph \
   "$rs/target/wasm32-unknown-unknown/release/selagraph.wasm"
+cp "$rs/target/wasm32-unknown-unknown/release/selagraph.wasm" vendor/selagraph.wasm
 
-# Record the checksum of the vendored wasm beside it, in the sha256sum
-# format so `sha256sum -c selagraph_bg.wasm.sha256` verifies it.
-if command -v sha256sum >/dev/null 2>&1; then
-  ( cd vendor && sha256sum selagraph_bg.wasm > selagraph_bg.wasm.sha256 )
-else
-  ( cd vendor && shasum -a 256 selagraph_bg.wasm > selagraph_bg.wasm.sha256 )
-fi
-echo "vendored vendor/selagraph.js, vendor/selagraph_bg.wasm and vendor/selagraph_bg.wasm.sha256"
+# Record the checksum of each vendored wasm beside it, in the sha256sum
+# format so `sha256sum -c selagraph_bg.wasm.sha256 selagraph.wasm.sha256`
+# verifies them.
+for wasm in selagraph_bg.wasm selagraph.wasm; do
+  if command -v sha256sum >/dev/null 2>&1; then
+    ( cd vendor && sha256sum "$wasm" > "$wasm.sha256" )
+  else
+    ( cd vendor && shasum -a 256 "$wasm" > "$wasm.sha256" )
+  fi
+done
+echo "vendored vendor/selagraph.js, vendor/selagraph_bg.wasm and vendor/selagraph.wasm"

@@ -22,28 +22,36 @@ jobs:
     environment: npm
     steps:
       - uses: actions/checkout@v4
-      - name: Read the engine release tag from package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Read the pinned engine version from package.json
         id: engine
-        run: echo "tag=selagraph-v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Check out the engine at its release tag
+        run: echo "version=$(node -p "require('./package.json').selagraphEngineVersion")" >> "$GITHUB_OUTPUT"
+      - name: Check out the engine at its pinned release tag
         uses: actions/checkout@v4
         with:
           repository: selagraph/selagraph-rs
           path: .selagraph-rs
-          ref: ${{ steps.engine.outputs.tag }}
+          ref: selagraph-v${{ steps.engine.outputs.version }}
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
       - name: Build the wasm engine
         run: SELAGRAPH_RS=.selagraph-rs bash scripts/build-wasm.sh
-      - name: Verify the vendored wasm checksum
-        run: cd vendor && sha256sum -c selagraph_bg.wasm.sha256
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
+      - name: Verify the vendored wasm checksums
+        run: |
+          cd vendor
+          sha256sum -c selagraph_bg.wasm.sha256
+          sha256sum -c selagraph.wasm.sha256
+      - name: Verify the built wasm reports the pinned engine version
+        run: npm run verify:engine
       - name: Use npm 11.5.1 or later (trusted publishing)
         run: npm install -g npm@latest
       - run: npm test
+        env:
+          SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
       - name: Publish to npm
         run: npm publish --access public
