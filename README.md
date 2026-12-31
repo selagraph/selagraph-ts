@@ -25,7 +25,7 @@ a directory helper over the in-memory `testFiles` verb.
 import { load } from "selagraph";
 
 const engine = await load();               // or load({ wasm: "/path/to/selagraph_bg.wasm" })
-engine.version();                          // "0.0.18"
+engine.version();                          // "0.0.19"
 engine.parse("~~ Scope\ntype: x.y\n");     // { ok: false, diagnostics: [...] }
 ```
 
@@ -87,11 +87,11 @@ one document without a baseline.
 The package pins the engine release it embeds in `package.json`:
 
 ```json
-"selagraphEngineVersion": "0.0.18"
+"selagraphEngineVersion": "0.0.19"
 ```
 
 CI and the release workflow read that field and check out
-`selagraph/selagraph-rs` at `selagraph-v0.0.18`; the built wasm is verified to
+`selagraph/selagraph-rs` at `selagraph-v0.0.19`; the built wasm is verified to
 report that version (`npm run verify:engine`). The npm package version is
 independent of the engine version.
 
@@ -111,8 +111,8 @@ The specification is the Core and Extension series at
 ## Status
 
 All engine C ABI verbs are bound in both the Node and browser entries against
-engine 0.0.18; the wasm is vendored at build/publish time. The conformance
-suite runs in memory through `testFiles` / `test` (175 cases against the current
-suite). On WebAssembly targets `protect` and `verifyChain` return
-`SG-Security-010` for a document with security declarations, as the engine's
-security stubs do.
+engine 0.0.19; the wasm is vendored at build/publish time. The conformance
+suite runs in memory through `testFiles` / `test` (485 cases against the current
+suite). On WebAssembly targets `protect` and `verifyChain` run the pure-Rust
+Extension 7 protection pipeline, using the engine's `selagraph-secret-v1:` /
+`selagraph-public-v1:` key envelopes for cryptographic key material.
