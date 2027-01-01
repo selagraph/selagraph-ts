@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.0.9
+
+Engine 0.0.21.
+
+- Pin the engine to selagraph 0.0.21 (`selagraphEngineVersion`), the release
+  that ships the 527-case conformance suite. Engine 0.0.21 adds no C ABI verbs
+  and changes no projection behaviour; the bound verb set is that of 0.0.20.
+- Verify the engine's 34 projection targets: `TARGETS` is matched against
+  `selagraph::projections::TARGETS` (`projections.rs`) and against the engine's
+  wasm browser target list (`selagraph-wasm/browser.mjs`), which lists the
+  same targets without the binary `epub` target until
+  selagraph/selagraph-rs#179 lands.
+- Serve `project(source, "epub")` through the engine's `render` path: a binary
+  target returns `{ ok: true, output: null, output_hex }` (the C ABI's
+  `selagraph_project` returns a null pointer for non-UTF-8 output until
+  selagraph/selagraph-rs#179). `render(source, "epub")` continues to return the
+  EPUB bytes as `output_hex`; both entries serve all 34 targets.
+- Update the Node and browser tests, README, declarations and the packed
+  tarball verification for engine 0.0.21: engine version tests, `TARGETS`
+  parity, binary `epub` projection and render, and the 527-case conformance
+  suite in memory (527/527 pass in both entries).
+- Update the release workflow to verify the pinned engine version, the 34
+  target parity and the binary `epub` path on the installed tarball before
+  `npm publish`.
+
 ## 0.0.8
 
 Engine 0.0.20.

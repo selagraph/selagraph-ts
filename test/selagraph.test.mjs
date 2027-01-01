@@ -91,6 +91,34 @@ test(
     assert.ok(table, "the engine's TARGETS table is readable");
     const engineTargets = [...table[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     assert.deepEqual(TARGETS, engineTargets);
+    assert.equal(TARGETS.length, 34, "the engine serves 34 projection targets");
+  },
+);
+
+const engineWasmBrowser = process.env.SELAGRAPH_RS
+  ? join(process.env.SELAGRAPH_RS, "selagraph-wasm", "browser.mjs")
+  : join(root, ".selagraph-rs", "selagraph-wasm", "browser.mjs");
+
+test(
+  "TARGETS matches the engine's wasm browser target list",
+  { skip: !existsSync(engineWasmBrowser) },
+  () => {
+    const source = readFileSync(engineWasmBrowser, "utf8");
+    const list = source.match(/export const TARGETS = \[([\s\S]*?)\];/);
+    assert.ok(list, "the engine's wasm browser TARGETS list is readable");
+    const wasmTargets = [...list[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    // The engine's wasm browser entry (selagraph-wasm/browser.mjs) currently
+    // omits the binary `epub` target: its C ABI cannot carry non-UTF-8 output
+    // yet (selagraph/selagraph-rs#179). Every other target must match, and
+    // once the engine list includes `epub` the two lists must be identical.
+    const expectedTargets = wasmTargets.includes("epub")
+      ? TARGETS
+      : TARGETS.filter((target) => target !== "epub");
+    assert.deepEqual(
+      wasmTargets,
+      expectedTargets,
+      "the engine wasm browser list serves the TARGETS (epub pending selagraph/selagraph-rs#179)",
+    );
   },
 );
 
@@ -208,6 +236,12 @@ test("every target in TARGETS is served by render", () => {
   assert.equal(epub.ok, true);
   assert.equal(epub.output, null);
   assert.ok(epub.output_hex.startsWith("504b0304"));
+  // project(epub) is served through the engine's render path until the
+  // engine's binary project path lands (selagraph/selagraph-rs#179).
+  const epubProjected = engine.project(source, "epub");
+  assert.equal(epubProjected.ok, true);
+  assert.equal(epubProjected.output, null);
+  assert.ok(epubProjected.output_hex.startsWith("504b0304"));
 });
 
 test("fmt returns the canonical text", () => {
@@ -697,12 +731,12 @@ test(
     const bypass = engine.testFiles(suiteFiles(process.env.SELAGRAPH_SUITE));
     assert.equal(bypass.ok, true, JSON.stringify(bypass));
     assert.equal(bypass.failed, 0, JSON.stringify(bypass.failures));
-    assert.ok(bypass.passed >= 508, `passed ${bypass.passed}`);
+    assert.ok(bypass.passed >= 527, `passed ${bypass.passed}`);
     assert.equal(typeof engine.test_files, "function");
 
     const result = engine.test(process.env.SELAGRAPH_SUITE);
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.failed, 0, JSON.stringify(result.failures));
-    assert.ok(result.passed >= 508, `passed ${result.passed}`);
+    assert.ok(result.passed >= 527, `passed ${result.passed}`);
   },
 );

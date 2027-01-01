@@ -67,7 +67,7 @@ export type {
   EvaluatorCheckResult,
 } from "./browser.js";
 
-/** The projection targets the engine serves. */
+/** The projection targets the engine serves (selagraph::projections::TARGETS). */
 export const TARGETS: readonly string[];
 
 /** The wasm-bound Selagraph engine, plus the Node suite-directory helper. */

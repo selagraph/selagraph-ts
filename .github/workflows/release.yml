@@ -26,6 +26,13 @@ jobs:
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
+      - name: Check the package version is not yet on npm
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if npm view "selagraph@$version" version >/dev/null 2>&1; then
+            echo "selagraph@$version is already published on npm" >&2
+            exit 1
+          fi
       - name: Read the pinned engine version from package.json
         id: engine
         run: echo "version=$(node -p "require('./package.json').selagraphEngineVersion")" >> "$GITHUB_OUTPUT"
@@ -50,9 +57,11 @@ jobs:
         run: npm run verify:engine
       - name: Use npm 11.5.1 or later (trusted publishing)
         run: npm install -g npm@latest
-      - run: npm test
+      - name: Run the tests and the conformance suite
+        run: npm test
         env:
           SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
+          SELAGRAPH_RS: ${{ github.workspace }}/.selagraph-rs
       - name: Pack and verify the npm tarball
         env:
           SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
