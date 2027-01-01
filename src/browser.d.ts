@@ -1,7 +1,8 @@
 // TypeScript declarations for the Selagraph browser entry (`selagraph/browser`).
 // Every verb returns the engine's JSON result parsed into an object.
 
-/** The projection targets the engine serves. */
+/** The projection targets the engine serves (selagraph::projections::TARGETS).
+ * `epub` is a binary target: `render` returns its bytes as `output_hex`. */
 export const TARGETS: readonly string[];
 
 /** A diagnostic: a stable code, a path, an optional slot and value, a message (R3). */
@@ -298,6 +299,151 @@ export type TestResult =
   | { ok: true; passed: number; failed: number; failures: ConformanceFailure[] }
   | { ok: false; error: string };
 
+/** One source-mapped construct of an LML document. */
+export interface LmlSourceEntry {
+  kind: string;
+  name: string;
+  span: Span;
+}
+
+/** One namespace declared or imported by an LML document. */
+export interface LmlNamespace {
+  name: string;
+  prefix: string;
+  uri: string;
+}
+
+/** The construct coverage of an LML document: counts and flags by construct family. */
+export type LmlCoverage = Record<string, number | boolean>;
+
+/** The canonical LML interchange report. */
+export interface LmlInterchangeReport {
+  lml_version: string;
+  canonical: string;
+  is_canonical: boolean;
+  fixed_point: boolean;
+  coverage: LmlCoverage;
+  source_map: LmlSourceEntry[];
+  requires: string[];
+  namespaces: LmlNamespace[];
+  diagnostics: Diagnostic[];
+}
+
+/** The result of `importLml`: the interchange report, or diagnostics. */
+export type ImportLmlResult =
+  | ({ ok: true } & LmlInterchangeReport)
+  | ({ ok: false; diagnostics: Diagnostic[] } & Partial<LmlInterchangeReport>);
+
+/** The result of `exportLml`: the canonical LML text, or diagnostics. */
+export type ExportLmlResult =
+  | { ok: true; output: string; fixed_point: boolean }
+  | { ok: false; diagnostics: Diagnostic[] };
+
+/** The result of `lmlRoundTrip`: the canonical text and fixed-point checks, or diagnostics. */
+export type LmlRoundTripResult =
+  | { ok: true; canonical: string; fixed_point: boolean; graph_preserved: boolean }
+  | { ok: false; diagnostics: Diagnostic[] };
+
+/** A canonical LML profile manifest. */
+export interface ProfileManifest {
+  name: string;
+  version: string;
+  namespace: string;
+  uri: string;
+  evaluator: string;
+  constructs: string[];
+  instance_type: string;
+  delegates_semantics: boolean;
+}
+
+/** The runtime capabilities of a built-in profile. */
+export interface ProfileCapabilities {
+  profile: string;
+  evaluator: string;
+  native: boolean;
+  delegated: boolean;
+  evaluator_available: boolean;
+  constructs: string[];
+  diagnostic: string | null;
+}
+
+/** The result of `profileInfo`: the profile manifest, its LML and capabilities. */
+export type ProfileInfoResult =
+  | {
+      ok: true;
+      profile: ProfileManifest;
+      manifest_lml: string;
+      model_lml: string;
+      capabilities: ProfileCapabilities;
+      diagnostics: Diagnostic[];
+    }
+  | { ok: false; diagnostics: Diagnostic[] };
+
+/** A `require "<profile>/<version>"` requirement of a profile-aware LML document. */
+export interface ProfileRequirement {
+  raw: string;
+  profile: string;
+  version: string;
+  known: boolean;
+}
+
+/** A profile requirement the document delegates to another profile. */
+export interface ProfileForeign {
+  profile: string;
+  raw: string;
+  preserved: boolean;
+  delegated: boolean;
+}
+
+/** A namespace declaration of a profile-aware LML document. */
+export interface ProfileNamespace {
+  name: string;
+  prefix: string;
+  uri: string;
+}
+
+/** The report of `profileValidate`. */
+export interface ProfileValidateResult {
+  ok: boolean;
+  diagnostics: Diagnostic[];
+  canonical?: string;
+  fixed_point?: boolean;
+  manifest?: ProfileManifest | null;
+  requirements?: ProfileRequirement[];
+  namespaces?: ProfileNamespace[];
+  foreign?: ProfileForeign[];
+}
+
+/** The options of `evaluatorCheck`: the query, provider and path roots. */
+export interface EvaluatorCheckOptions {
+  query?: "check" | "coverage" | "verdict" | "evaluate";
+  provider?: string;
+  subject?: string;
+  roots?: string[];
+}
+
+/** The provenance of an evaluator delegation. */
+export interface EvaluatorProvenance {
+  provider: string;
+  protocol: string;
+  program?: string;
+  exit_code?: number;
+  source_hash?: string;
+}
+
+/** The result of `evaluatorCheck`: the evaluator outcome, or a query diagnostic. */
+export type EvaluatorCheckResult =
+  | {
+      ok: boolean;
+      status: string;
+      provider: string;
+      query: string;
+      results: unknown;
+      diagnostics: Diagnostic[];
+      provenance: EvaluatorProvenance;
+    }
+  | { ok: false; diagnostics: Diagnostic[] };
+
 /** The engine object: every verb of the C ABI, bound to wasm. */
 export interface SelagraphEngine {
   /** The version of the engine. */
@@ -375,6 +521,36 @@ export interface SelagraphEngine {
   types(source?: string | null): TypesResult;
   /** Materialize typed nodes through the imported models' wire mappings. */
   materialize(source: string, format: string): MaterializeResult;
+  /** Parse canonical LML 1.0 and return the canonical interchange report. */
+  importLml(source: string): ImportLmlResult;
+  /** The snake_case alias of `importLml`. */
+  import_lml(source: string): ImportLmlResult;
+  /** Export a Selagraph document to canonical LML text. */
+  exportLml(source: string): ExportLmlResult;
+  /** The snake_case alias of `exportLml`. */
+  export_lml(source: string): ExportLmlResult;
+  /** Verify a canonical LML load → dump → load fixed point. */
+  lmlRoundTrip(source: string): LmlRoundTripResult;
+  /** The snake_case alias of `lmlRoundTrip`. */
+  lml_round_trip(source: string): LmlRoundTripResult;
+  /** Inspect a built-in canonical LML profile (`selm` or `primmel`). */
+  profileInfo(name: string): ProfileInfoResult;
+  /** The snake_case alias of `profileInfo`. */
+  profile_info(name: string): ProfileInfoResult;
+  /** Validate a canonical LML profile manifest or profile-aware document. */
+  profileValidate(source: string): ProfileValidateResult;
+  /** The snake_case alias of `profileValidate`. */
+  profile_validate(source: string): ProfileValidateResult;
+  /** Delegate check/coverage/verdict/evaluate to the external evaluator. */
+  evaluatorCheck(
+    source: string,
+    options?: EvaluatorCheckOptions | string | null
+  ): EvaluatorCheckResult;
+  /** The snake_case alias of `evaluatorCheck`. */
+  evaluator_check(
+    source: string,
+    options?: EvaluatorCheckOptions | string | null
+  ): EvaluatorCheckResult;
   /** Install a virtual file map (path → text) for relative model imports. */
   installFiles(files: Record<string, string> | string): InstallFilesResult;
   /** The snake_case alias of `installFiles`. */

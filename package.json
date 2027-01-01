@@ -1,7 +1,7 @@
 {
   "name": "selagraph",
-  "version": "0.0.7",
-  "selagraphEngineVersion": "0.0.19",
+  "version": "0.0.8",
+  "selagraphEngineVersion": "0.0.20",
   "description": "TypeScript runtime for Selagraph — the one engine, bound through its wasm build",
   "type": "module",
   "main": "./src/index.mjs",
@@ -24,6 +24,7 @@
     "vendor/selagraph.wasm",
     "vendor/selagraph.wasm.sha256",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -36,7 +37,7 @@
   "homepage": "https://www.selagraph.org",
   "repository": {
     "type": "git",
-    "url": "https://github.com/selagraph/selagraph-ts.git"
+    "url": "git+https://github.com/selagraph/selagraph-ts.git"
   },
   "engines": {
     "node": ">=18"

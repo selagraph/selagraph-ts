@@ -25,7 +25,7 @@ a directory helper over the in-memory `testFiles` verb.
 import { load } from "selagraph";
 
 const engine = await load();               // or load({ wasm: "/path/to/selagraph_bg.wasm" })
-engine.version();                          // "0.0.19"
+engine.version();                          // "0.0.20"
 engine.parse("~~ Scope\ntype: x.y\n");     // { ok: false, diagnostics: [...] }
 ```
 
@@ -41,8 +41,13 @@ const parsed = engine.parseJson("~~ Scope\ntype: iso-standard.section.scope\n");
 `loadEngine(source)` accepts the URL of `selagraph.wasm` (the default is the
 package's vendored `vendor/selagraph.wasm`), a `Response`, a
 `WebAssembly.Module`, or the wasm bytes as an `ArrayBuffer` or typed array (the
-Node form). `TARGETS` lists the projection targets the engine serves (`json`,
-`yaml`, `xml`, `csv`, `text`, `jsonld`, `html`, `pdf`, `svg`).
+Node form). `TARGETS` lists the projection targets the engine serves — the
+engine's `selagraph::projections::TARGETS`: `json`, `yaml`, `xml`, `csv`,
+`text`, `jsonld`, `html`, `pdf`, `svg`, `epub`, `toml`, `lml`, `urn`, `rdf`,
+`mathml`, `latex`, `omml`, `openmath`, `cml`, `skos`, `rxl`, `niso-sts`,
+`jats`, `dita`, `s1000d`, `iirds`, `aas-json`, `linkml`, `shacl`, `owl`,
+`xliff`, `mermaid`, `plantuml`, `gml`. `epub` is a binary target: `render`
+returns its bytes as `output_hex`.
 
 ## Verbs
 
@@ -71,27 +76,42 @@ Every wasm-exported C ABI verb is bound in both entries:
 | `describe(type, source?)` | `selagraph_describe` | `{ ok: true, description }` |
 | `types(source?)` | `selagraph_types` | `{ ok: true, types }` |
 | `materialize(source, format)` | `selagraph_materialize` | `{ ok: true, instances }` |
+| `importLml(source)` / `import_lml(source)` | `selagraph_import_lml` | canonical LML interchange report: `{ ok, canonical, is_canonical, fixed_point, coverage, requires, namespaces, diagnostics }` |
+| `exportLml(source)` / `export_lml(source)` | `selagraph_export_lml` | `{ ok: true, output, fixed_point }` (canonical LML text) |
+| `lmlRoundTrip(source)` / `lml_round_trip(source)` | `selagraph_lml_round_trip` | `{ ok: true, canonical, fixed_point, graph_preserved }` |
+| `profileInfo(name)` / `profile_info(name)` | `selagraph_profile_info` | `{ ok: true, profile, manifest_lml, model_lml, capabilities }` for `selm` or `primmel` |
+| `profileValidate(source)` / `profile_validate(source)` | `selagraph_profile_validate` | the profile manifest or profile-aware document report |
+| `evaluatorCheck(source, options?)` / `evaluator_check(source, options?)` | `selagraph_evaluator_check` | `{ ok, status, provider, query, results, diagnostics, provenance }` |
 | `installFiles(files)` / `install_files(files)` | `selagraph_install_files` | `{ ok: true, files }` (virtual file map for relative model imports) |
 | `testFiles(files)` / `test_files(files)` | `selagraph_test_files` | in-memory conformance suite (R8) report |
 | `test(suiteDir)` | reads the directory into `testFiles` | Node entry only |
 
 `files` in `installFiles` and `testFiles` is a map of path to text (or that map
 already serialized as a JSON string). `options` in `evaluate`, `render`,
-`protect` and `verifyChain` is an options object (or that object already
-serialized as a JSON string); the optional arguments `policy` in `merge` and
-`to` in `convert` may be omitted or `null`, and `review(null, source)` reviews
-one document without a baseline.
+`protect`, `verifyChain` and `evaluatorCheck` is an options object (or that
+object already serialized as a JSON string); the optional arguments `policy` in
+`merge` and `to` in `convert` may be omitted or `null`, and
+`review(null, source)` reviews one document without a baseline.
+
+The engine 0.0.20 verbs for canonical LML interchange (`importLml`,
+`exportLml`, `lmlRoundTrip`), the built-in `selm` and `primmel` profiles
+(`profileInfo`, `profileValidate`) and the external evaluator boundary
+(`evaluatorCheck`) are bound in both entries. `evaluatorCheck` takes
+`{ query, provider, subject, roots }` (`query` is `check`, `coverage`,
+`verdict` or `evaluate`); on wasm no evaluator is available, so the result is
+the degraded outcome with `SG-Evaluator-001` (or `SG-Evaluator-002` for an
+unknown query) and no fabricated verdict.
 
 ## Engine version pin
 
 The package pins the engine release it embeds in `package.json`:
 
 ```json
-"selagraphEngineVersion": "0.0.19"
+"selagraphEngineVersion": "0.0.20"
 ```
 
 CI and the release workflow read that field and check out
-`selagraph/selagraph-rs` at `selagraph-v0.0.19`; the built wasm is verified to
+`selagraph/selagraph-rs` at `selagraph-v0.0.20`; the built wasm is verified to
 report that version (`npm run verify:engine`). The npm package version is
 independent of the engine version.
 
@@ -111,8 +131,14 @@ The specification is the Core and Extension series at
 ## Status
 
 All engine C ABI verbs are bound in both the Node and browser entries against
-engine 0.0.19; the wasm is vendored at build/publish time. The conformance
-suite runs in memory through `testFiles` / `test` (485 cases against the current
-suite). On WebAssembly targets `protect` and `verifyChain` run the pure-Rust
-Extension 7 protection pipeline, using the engine's `selagraph-secret-v1:` /
-`selagraph-public-v1:` key envelopes for cryptographic key material.
+engine 0.0.20; the wasm is vendored at build/publish time. `TARGETS` is the
+engine's projection target table (34 targets, including the binary `epub`
+target) and both the table and the render path are covered by tests; when the
+engine source checkout is present (CI and the release workflow, or
+`SELAGRAPH_RS`) a parity test compares `TARGETS` against
+`selagraph::projections::TARGETS`. The conformance suite runs in memory
+through `testFiles` / `test` (508 cases against the suite pinned by engine
+0.0.20; 527 cases against the current testsuite). On WebAssembly targets
+`protect` and `verifyChain` run the pure-Rust Extension 7 protection pipeline,
+using the engine's `selagraph-secret-v1:` / `selagraph-public-v1:` key
+envelopes for cryptographic key material.

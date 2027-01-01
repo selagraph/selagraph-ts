@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -62,8 +62,49 @@ test("the browser entry exposes the engine version and TARGETS", () => {
     "html",
     "pdf",
     "svg",
+    "epub",
+    "toml",
+    "lml",
+    "urn",
+    "rdf",
+    "mathml",
+    "latex",
+    "omml",
+    "openmath",
+    "cml",
+    "skos",
+    "rxl",
+    "niso-sts",
+    "jats",
+    "dita",
+    "s1000d",
+    "iirds",
+    "aas-json",
+    "linkml",
+    "shacl",
+    "owl",
+    "xliff",
+    "mermaid",
+    "plantuml",
+    "gml",
   ]);
 });
+
+const engineProjections = process.env.SELAGRAPH_RS
+  ? join(process.env.SELAGRAPH_RS, "selagraph", "src", "projections.rs")
+  : join(root, ".selagraph-rs", "selagraph", "src", "projections.rs");
+
+test(
+  "TARGETS matches the engine's projection target table",
+  { skip: !existsSync(engineProjections) },
+  () => {
+    const source = readFileSync(engineProjections, "utf8");
+    const table = source.match(/pub const TARGETS\s*:\s*&\[&str\]\s*=\s*&\[([\s\S]*?)\];/);
+    assert.ok(table, "the engine's TARGETS table is readable");
+    const engineTargets = [...table[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(TARGETS, engineTargets);
+  },
+);
 
 test("parse, parseJson and check work through the browser entry", () => {
   const source = "~~ Scope\ntype: iso-standard.section.scope\n";
@@ -89,6 +130,21 @@ test("diagnostics, evaluate, project and fmt work through the browser entry", ()
     ok: true,
     text: "~~ Scope\ntype: iso-standard.section.scope\n",
   });
+});
+
+test("every target in TARGETS is served by render through the browser entry", () => {
+  const source = "~~ Scope\ntype: iso-standard.section.scope\n";
+  for (const target of TARGETS) {
+    const result = engine.render(source, target);
+    assert.equal(result.ok, true, `${target}: ${JSON.stringify(result)}`);
+  }
+  const toml = engine.project(source, "toml");
+  assert.equal(toml.ok, true);
+  assert.match(toml.output, /type = "document"/);
+  const epub = engine.render(source, "epub");
+  assert.equal(epub.ok, true);
+  assert.equal(epub.output, null);
+  assert.ok(epub.output_hex.startsWith("504b0304"));
 });
 
 test("evaluate applies inputs and limits and accepts serialized options", () => {
@@ -149,9 +205,56 @@ test("matrix, roundTrip, describe, types, materialize and installFiles work in t
       "cham.registry",
       "cham.subordinate",
       "cham.text-block",
+      "diagram.diagram",
+      "diagram.edge",
+      "diagram.node",
+      "gml.feature",
+      "gml.geometry",
+      "matrix.symbol",
+      "primmel.conformance-test",
+      "primmel.evidence",
+      "primmel.form",
+      "primmel.limit",
+      "primmel.passport",
+      "primmel.process",
+      "primmel.profile",
+      "primmel.requirement",
+      "primmel.state-machine",
+      "primmel.subject",
+      "primmel.verdict",
+      "raster.image",
       "rice.definition",
       "rice.note",
       "rice.sample",
+      "selm.annotation",
+      "selm.assertion",
+      "selm.class",
+      "selm.config",
+      "selm.config-option",
+      "selm.content-model",
+      "selm.data",
+      "selm.evaluation",
+      "selm.function",
+      "selm.meta",
+      "selm.meta-slot",
+      "selm.node",
+      "selm.param",
+      "selm.profile",
+      "selm.profile-block",
+      "selm.projection",
+      "selm.region",
+      "selm.rule",
+      "selm.security",
+      "selm.shorthand",
+      "selm.slot",
+      "selm.surface",
+      "selm.surface-member",
+      "selm.template",
+      "selm.view",
+      "vector.graphic",
+      "vector.path",
+      "vector.shape",
+      "visual.value",
     ],
   });
 
@@ -177,6 +280,68 @@ test("testFiles rejects a map that is not a conformance suite", () => {
   assert.equal(report.ok, false);
   assert.equal(typeof report.error, "string");
   assert.equal(typeof engine.test_files, "function");
+});
+
+test("canonical LML, profiles and the evaluator boundary work through the browser entry", () => {
+  const lml = 'lml "1.0"\n\nclass Sample {\n  attribute name, String\n}\n';
+  const imported = engine.importLml(lml);
+  assert.equal(imported.ok, true, JSON.stringify(imported));
+  assert.equal(imported.fixed_point, true);
+  assert.equal(imported.coverage.classes, 1);
+  assert.equal(typeof engine.import_lml, "function");
+  assert.deepEqual(engine.import_lml(lml), imported);
+  assert.equal(engine.importLml("not lml at all").diagnostics[0].code, "SG-Lml-001");
+
+  const roundTrip = engine.lmlRoundTrip(lml);
+  assert.equal(roundTrip.ok, true, JSON.stringify(roundTrip));
+  assert.equal(roundTrip.fixed_point, true);
+  assert.equal(roundTrip.graph_preserved, true);
+  assert.equal(typeof engine.lml_round_trip, "function");
+  assert.deepEqual(engine.lml_round_trip(lml), roundTrip);
+
+  const document = "~~ Scope\ntype: iso-standard.section.scope\n";
+  const exported = engine.exportLml(document);
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  assert.equal(exported.fixed_point, true);
+  assert.ok(exported.output.includes("iso-standard.section.scope"));
+  assert.equal(typeof engine.export_lml, "function");
+  assert.deepEqual(engine.export_lml(document), exported);
+
+  const selm = engine.profileInfo("selm");
+  assert.equal(selm.ok, true, JSON.stringify(selm));
+  assert.equal(selm.profile.namespace, "selm");
+  assert.equal(selm.capabilities.native, true);
+  assert.ok(selm.model_lml.includes("class Region"));
+  assert.equal(typeof engine.profile_info, "function");
+  assert.deepEqual(engine.profile_info("selm"), selm);
+
+  const primmel = engine.profileInfo("primmel");
+  assert.equal(primmel.ok, true, JSON.stringify(primmel));
+  assert.equal(primmel.capabilities.delegated, true);
+  assert.equal(engine.profileInfo("nope").diagnostics[0].code, "SG-Profile-003");
+
+  const manifest =
+    'lml "1.0"\n\nselm::Profile {\n  name = "selm"\n  version = "1.0"\n  namespace = "selm"\n  uri = "https://www.selagraph.org/ns/selm#"\n  evaluator = "selagraph"\n  constructs = ["region"]\n}\n';
+  const validated = engine.profileValidate(manifest);
+  assert.equal(validated.ok, true, JSON.stringify(validated));
+  assert.equal(validated.manifest.namespace, "selm");
+  assert.equal(typeof engine.profile_validate, "function");
+  assert.deepEqual(engine.profile_validate(manifest), validated);
+
+  const outcome = engine.evaluatorCheck(lml, {
+    query: "check",
+    provider: "external:unconfigured",
+  });
+  assert.equal(outcome.ok, false, JSON.stringify(outcome));
+  assert.equal(outcome.status, "degraded");
+  assert.equal(outcome.diagnostics[0].code, "SG-Evaluator-001");
+  assert.equal(typeof engine.evaluator_check, "function");
+  assert.deepEqual(
+    engine.evaluator_check(lml, JSON.stringify({ query: "check", provider: "external:unconfigured" })),
+    outcome,
+  );
+  assert.equal(engine.evaluatorCheck(lml).provider, "primmel");
+  assert.equal(engine.evaluatorCheck(lml, { query: "bogus" }).diagnostics[0].code, "SG-Evaluator-002");
 });
 
 test("diff reports equal and changed graphs through the browser entry", () => {
@@ -335,7 +500,7 @@ test("render serves theme, highlight, stream, source map and binary output", () 
   const pdf = engine.render(source, "pdf");
   assert.equal(pdf.ok, true);
   assert.ok(
-    pdf.output.startsWith("%PDF-1.4") ||
+    /^%PDF-\d\.\d/.test(pdf.output ?? "") ||
       (pdf.output === null && pdf.output_hex.startsWith("25504446")),
     JSON.stringify(pdf),
   );
@@ -407,6 +572,6 @@ test(
     const report = engine.testFiles(suiteFiles(process.env.SELAGRAPH_SUITE));
     assert.equal(report.ok, true, JSON.stringify(report));
     assert.equal(report.failed, 0, JSON.stringify(report.failures));
-    assert.ok(report.passed >= 61, `passed ${report.passed}`);
+    assert.ok(report.passed >= 508, `passed ${report.passed}`);
   },
 );

@@ -20,6 +20,31 @@ export const TARGETS = [
   "html",
   "pdf",
   "svg",
+  "epub",
+  "toml",
+  "lml",
+  "urn",
+  "rdf",
+  "mathml",
+  "latex",
+  "omml",
+  "openmath",
+  "cml",
+  "skos",
+  "rxl",
+  "niso-sts",
+  "jats",
+  "dita",
+  "s1000d",
+  "iirds",
+  "aas-json",
+  "linkml",
+  "shacl",
+  "owl",
+  "xliff",
+  "mermaid",
+  "plantuml",
+  "gml",
 ];
 
 const encoder = new TextEncoder();
@@ -94,8 +119,10 @@ function optionsJson(options) {
  * Every verb returns the engine's JSON result parsed into an object. Each verb
  * is exposed under its camelCase name and, where the C ABI name is snake_case,
  * its snake_case alias (`parseJson` / `parse_json`, `roundTrip` / `round_trip`,
- * `installFiles` / `install_files`, `testFiles` / `test_files`,
- * `verifyChain` / `verify_chain`).
+ * `importLml` / `import_lml`, `exportLml` / `export_lml`, `lmlRoundTrip` /
+ * `lml_round_trip`, `profileInfo` / `profile_info`, `profileValidate` /
+ * `profile_validate`, `evaluatorCheck` / `evaluator_check`, `installFiles` /
+ * `install_files`, `testFiles` / `test_files`, `verifyChain` / `verify_chain`).
  */
 export function createEngine(exports) {
   const { memory, selagraph_version } = exports;
@@ -201,6 +228,30 @@ export function createEngine(exports) {
     return invoke(exports.selagraph_materialize, [source, format]);
   }
 
+  function importLml(source) {
+    return invoke(exports.selagraph_import_lml, [source]);
+  }
+
+  function exportLml(source) {
+    return invoke(exports.selagraph_export_lml, [source]);
+  }
+
+  function lmlRoundTrip(source) {
+    return invoke(exports.selagraph_lml_round_trip, [source]);
+  }
+
+  function profileInfo(name) {
+    return invoke(exports.selagraph_profile_info, [name]);
+  }
+
+  function profileValidate(source) {
+    return invoke(exports.selagraph_profile_validate, [source]);
+  }
+
+  function evaluatorCheck(source, options) {
+    return invoke(exports.selagraph_evaluator_check, [source, optionsJson(options)]);
+  }
+
   function installFiles(files) {
     return invoke(exports.selagraph_install_files, [asJson(files)]);
   }
@@ -234,6 +285,18 @@ export function createEngine(exports) {
     describe,
     types,
     materialize,
+    importLml,
+    import_lml: importLml,
+    exportLml,
+    export_lml: exportLml,
+    lmlRoundTrip,
+    lml_round_trip: lmlRoundTrip,
+    profileInfo,
+    profile_info: profileInfo,
+    profileValidate,
+    profile_validate: profileValidate,
+    evaluatorCheck,
+    evaluator_check: evaluatorCheck,
     installFiles,
     install_files: installFiles,
     testFiles,
