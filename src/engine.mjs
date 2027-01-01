@@ -45,6 +45,8 @@ export const TARGETS = [
   "mermaid",
   "plantuml",
   "gml",
+  "ps",
+  "png",
 ];
 
 /**
