@@ -47,6 +47,15 @@ export const TARGETS = [
   "gml",
 ];
 
+/**
+ * The binary projection targets (selagraph::projections::BINARY_TARGETS):
+ * `epub` today. The C ABI's `selagraph_project` returns text and a null
+ * pointer for non-UTF-8 bytes, so `project()` serves these targets through
+ * `selagraph_render`, which returns the bytes as `output_hex`
+ * (selagraph/selagraph-rs#179, the engine's binary project path).
+ */
+const BINARY_TARGETS = ["epub"];
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -153,6 +162,12 @@ export function createEngine(exports) {
   }
 
   function project(source, target) {
+    // A binary target (`epub`) cannot travel through `selagraph_project`:
+    // the C ABI returns a null pointer when the projected bytes are not UTF-8
+    // (selagraph/selagraph-rs#179). Until the engine's binary project path
+    // lands, serve the target through `selagraph_render`, whose result carries
+    // the bytes as `output_hex`.
+    if (BINARY_TARGETS.includes(target)) return render(source, target);
     return invoke(exports.selagraph_project, [source, target]);
   }
 

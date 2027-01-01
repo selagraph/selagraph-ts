@@ -2,7 +2,9 @@
 // Every verb returns the engine's JSON result parsed into an object.
 
 /** The projection targets the engine serves (selagraph::projections::TARGETS).
- * `epub` is a binary target: `render` returns its bytes as `output_hex`. */
+ * `epub` is a binary target: `render` (and `project`, served through `render`
+ * until the engine's binary project path lands, selagraph/selagraph-rs#179)
+ * returns its bytes as `output_hex`. */
 export const TARGETS: readonly string[];
 
 /** A diagnostic: a stable code, a path, an optional slot and value, a message (R3). */
@@ -35,9 +37,10 @@ export type DiagnosticsResult = CheckResult;
 /** The result of `evaluate`: the evaluated model graph, or diagnostics. */
 export type EvaluateResult = ParseJsonResult;
 
-/** The result of `project`: the projected output text, or diagnostics. */
+/** The result of `project`: the projected text, or the binary bytes as
+ * `output_hex` for a binary target such as `epub`. */
 export type ProjectResult =
-  | { ok: true; output: string }
+  | { ok: true; output: string | null; output_hex?: string; losses?: Loss[] }
   | { ok: false; diagnostics: Diagnostic[] };
 
 /** The result of `fmt`: the canonical text, or diagnostics. */
@@ -460,7 +463,8 @@ export interface SelagraphEngine {
   diagnostics(source: string): DiagnosticsResult;
   /** Evaluate a document: the evaluated graph, or diagnostics. */
   evaluate(source: string, options?: unknown): EvaluateResult;
-  /** Project a document to a target (see `TARGETS`). */
+  /** Project a document to a target (see `TARGETS`); a binary target
+   * (`epub`) returns its bytes as `output_hex`. */
   project(source: string, target: string): ProjectResult;
   /** The semantic diff of two documents (Extension 10). */
   diff(base: string, source: string): DiffResult;
