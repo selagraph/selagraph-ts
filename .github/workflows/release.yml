@@ -53,5 +53,17 @@ jobs:
       - run: npm test
         env:
           SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
+      - name: Pack and verify the npm tarball
+        env:
+          SELAGRAPH_SUITE: ${{ github.workspace }}/.selagraph-rs/testsuite
+          SELAGRAPH_RS: ${{ github.workspace }}/.selagraph-rs
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack/app"
+          tarball="$(npm pack --pack-destination "$RUNNER_TEMP/pack" | tail -n 1)"
+          cd "$RUNNER_TEMP/pack/app"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "../$tarball"
+          node "$GITHUB_WORKSPACE/scripts/verify-package.mjs" \
+            "$RUNNER_TEMP/pack/app/node_modules/selagraph"
       - name: Publish to npm
         run: npm publish --access public

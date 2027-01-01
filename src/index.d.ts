@@ -48,6 +48,23 @@ export type {
   InstallFilesResult,
   ConformanceFailure,
   TestResult,
+  LmlSourceEntry,
+  LmlNamespace,
+  LmlCoverage,
+  LmlInterchangeReport,
+  ImportLmlResult,
+  ExportLmlResult,
+  LmlRoundTripResult,
+  ProfileManifest,
+  ProfileCapabilities,
+  ProfileInfoResult,
+  ProfileRequirement,
+  ProfileForeign,
+  ProfileNamespace,
+  ProfileValidateResult,
+  EvaluatorCheckOptions,
+  EvaluatorProvenance,
+  EvaluatorCheckResult,
 } from "./browser.js";
 
 /** The projection targets the engine serves. */
