@@ -9,7 +9,12 @@
 //
 // Pure web APIs only — no Node imports — so the browser entry can import it.
 
-/** The projection targets the engine serves (selagraph::projections::TARGETS). */
+/** The C ABI major this runtime binds (`SELAGRAPH_ABI_VERSION`). */
+export const ABI_VERSION = 1;
+
+/** The projection targets the engine serves (selagraph::projections::TARGETS).
+ * `epub` and `png` are binary targets: `project` and `render` return their
+ * bytes as `output_hex`. */
 export const TARGETS = [
   "json",
   "yaml",
@@ -48,15 +53,6 @@ export const TARGETS = [
   "ps",
   "png",
 ];
-
-/**
- * The binary projection targets (selagraph::projections::BINARY_TARGETS):
- * `epub` today. The C ABI's `selagraph_project` returns text and a null
- * pointer for non-UTF-8 bytes, so `project()` serves these targets through
- * `selagraph_render`, which returns the bytes as `output_hex`
- * (selagraph/selagraph-rs#179, the engine's binary project path).
- */
-const BINARY_TARGETS = ["epub"];
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -143,6 +139,20 @@ export function createEngine(exports) {
     return readCString(memory, selagraph_version());
   }
 
+  function abiVersion() {
+    if (typeof exports.selagraph_abi_version !== "function") {
+      throw new Error("selagraph: the engine wasm has no selagraph_abi_version export");
+    }
+    return exports.selagraph_abi_version();
+  }
+
+  const engineAbi = abiVersion();
+  if (engineAbi !== ABI_VERSION) {
+    throw new Error(
+      `the engine wasm implements C ABI major ${engineAbi}, but this runtime binds C ABI major ${ABI_VERSION}`,
+    );
+  }
+
   function parse(source) {
     return invoke(exports.selagraph_parse, [source]);
   }
@@ -164,12 +174,6 @@ export function createEngine(exports) {
   }
 
   function project(source, target) {
-    // A binary target (`epub`) cannot travel through `selagraph_project`:
-    // the C ABI returns a null pointer when the projected bytes are not UTF-8
-    // (selagraph/selagraph-rs#179). Until the engine's binary project path
-    // lands, serve the target through `selagraph_render`, whose result carries
-    // the bytes as `output_hex`.
-    if (BINARY_TARGETS.includes(target)) return render(source, target);
     return invoke(exports.selagraph_project, [source, target]);
   }
 
@@ -279,6 +283,7 @@ export function createEngine(exports) {
 
   return {
     version,
+    abiVersion,
     parse,
     parseJson,
     parse_json: parseJson,

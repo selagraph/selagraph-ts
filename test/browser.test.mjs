@@ -4,7 +4,7 @@ import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { TARGETS, loadEngine } from "../src/browser.mjs";
+import { ABI_VERSION, TARGETS, loadEngine } from "../src/browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -52,6 +52,8 @@ test("loadEngine instantiates the raw wasm from bytes, a module, a Response and 
 
 test("the browser entry exposes the engine version and TARGETS", () => {
   assert.equal(engine.version(), packageJson.selagraphEngineVersion);
+  assert.equal(ABI_VERSION, 1);
+  assert.equal(engine.abiVersion(), ABI_VERSION);
   assert.deepEqual(TARGETS, [
     "json",
     "yaml",
@@ -87,6 +89,8 @@ test("the browser entry exposes the engine version and TARGETS", () => {
     "mermaid",
     "plantuml",
     "gml",
+    "ps",
+    "png",
   ]);
 });
 
@@ -103,7 +107,7 @@ test(
     assert.ok(table, "the engine's TARGETS table is readable");
     const engineTargets = [...table[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     assert.deepEqual(TARGETS, engineTargets);
-    assert.equal(TARGETS.length, 34, "the engine serves 34 projection targets");
+    assert.equal(TARGETS.length, 36, "the engine serves 36 projection targets");
   },
 );
 
@@ -119,17 +123,10 @@ test(
     const list = source.match(/export const TARGETS = \[([\s\S]*?)\];/);
     assert.ok(list, "the engine's wasm browser TARGETS list is readable");
     const wasmTargets = [...list[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-    // The engine's wasm browser entry (selagraph-wasm/browser.mjs) currently
-    // omits the binary `epub` target: its C ABI cannot carry non-UTF-8 output
-    // yet (selagraph/selagraph-rs#179). Every other target must match, and
-    // once the engine list includes `epub` the two lists must be identical.
-    const expectedTargets = wasmTargets.includes("epub")
-      ? TARGETS
-      : TARGETS.filter((target) => target !== "epub");
     assert.deepEqual(
       wasmTargets,
-      expectedTargets,
-      "the engine wasm browser list serves the TARGETS (epub pending selagraph/selagraph-rs#179)",
+      TARGETS,
+      "the engine wasm browser list serves the TARGETS",
     );
   },
 );
@@ -173,8 +170,7 @@ test("every target in TARGETS is served by render through the browser entry", ()
   assert.equal(epub.ok, true);
   assert.equal(epub.output, null);
   assert.ok(epub.output_hex.startsWith("504b0304"));
-  // project(epub) is served through the engine's render path until the
-  // engine's binary project path lands (selagraph/selagraph-rs#179).
+  // `project(epub)` uses the engine's binary project path from 0.0.22.
   const epubProjected = engine.project(source, "epub");
   assert.equal(epubProjected.ok, true);
   assert.equal(epubProjected.output, null);
@@ -606,6 +602,6 @@ test(
     const report = engine.testFiles(suiteFiles(process.env.SELAGRAPH_SUITE));
     assert.equal(report.ok, true, JSON.stringify(report));
     assert.equal(report.failed, 0, JSON.stringify(report.failures));
-    assert.ok(report.passed >= 527, `passed ${report.passed}`);
+    assert.ok(report.passed >= 686, `passed ${report.passed}`);
   },
 );

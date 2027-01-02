@@ -61,13 +61,13 @@ for (const [name, engine] of [
     pkg.selagraphEngineVersion,
     `${name} reports the pinned engine version`,
   );
+  assert.equal(engine.abiVersion(), 1, `${name} reports C ABI major 1`);
   for (const target of TARGETS) {
     const result = engine.render(DOCUMENT, target);
     assert.equal(result.ok, true, `${name} renders ${target}: ${JSON.stringify(result)}`);
   }
-  // `epub` is a binary target: its bytes come back as `output_hex` from render,
-  // and from project through the render path until the engine's binary project
-  // path lands (selagraph/selagraph-rs#179).
+  // `epub` is a binary target: its bytes come back as `output_hex` from both
+  // render and project.
   for (const [verb, result] of [
     ["render", engine.render(DOCUMENT, "epub")],
     ["project", engine.project(DOCUMENT, "epub")],
@@ -110,10 +110,7 @@ if (process.env.SELAGRAPH_RS) {
   assert.ok(table, "the engine TARGETS table is readable");
   const engineTargets = [...table[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(TARGETS, engineTargets, "TARGETS matches the engine projection target table");
-  assert.equal(TARGETS.length, 34, "the engine serves 34 projection targets");
-  // The engine's wasm browser entry currently omits the binary `epub` target
-  // (selagraph/selagraph-rs#179); every other target must match, and once the
-  // engine list includes `epub` the two lists must be identical.
+  assert.equal(TARGETS.length, 36, "the engine serves 36 projection targets");
   const wasmBrowser = readFileSync(
     join(process.env.SELAGRAPH_RS, "selagraph-wasm", "browser.mjs"),
     "utf8",
@@ -121,13 +118,10 @@ if (process.env.SELAGRAPH_RS) {
   const wasmList = wasmBrowser.match(/export const TARGETS = \[([\s\S]*?)\];/);
   assert.ok(wasmList, "the engine wasm browser TARGETS list is readable");
   const wasmTargets = [...wasmList[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-  const expectedTargets = wasmTargets.includes("epub")
-    ? TARGETS
-    : TARGETS.filter((target) => target !== "epub");
   assert.deepEqual(
     wasmTargets,
-    expectedTargets,
-    "TARGETS matches the engine wasm browser target list (epub pending selagraph/selagraph-rs#179)",
+    TARGETS,
+    "TARGETS matches the engine wasm browser target list",
   );
 }
 
@@ -149,7 +143,7 @@ if (process.env.SELAGRAPH_SUITE) {
   const nodeReport = node.test(suite);
   assert.equal(nodeReport.ok, true, JSON.stringify(nodeReport));
   assert.equal(nodeReport.failed, 0, JSON.stringify(nodeReport.failures));
-  assert.ok(nodeReport.passed >= 527, `passed ${nodeReport.passed} cases`);
+  assert.ok(nodeReport.passed >= 686, `passed ${nodeReport.passed} cases`);
   const browserReport = browser.testFiles(suiteFiles(suite));
   assert.equal(browserReport.ok, true, JSON.stringify(browserReport));
   assert.equal(browserReport.failed, 0, JSON.stringify(browserReport.failures));

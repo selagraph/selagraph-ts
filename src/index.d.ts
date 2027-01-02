@@ -67,6 +67,9 @@ export type {
   EvaluatorCheckResult,
 } from "./browser.js";
 
+/** The C ABI major this runtime binds (`SELAGRAPH_ABI_VERSION`). */
+export const ABI_VERSION: number;
+
 /** The projection targets the engine serves (selagraph::projections::TARGETS). */
 export const TARGETS: readonly string[];
 

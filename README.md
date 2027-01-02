@@ -25,7 +25,8 @@ a directory helper over the in-memory `testFiles` verb.
 import { load } from "selagraph";
 
 const engine = await load();               // or load({ wasm: "/path/to/selagraph_bg.wasm" })
-engine.version();                          // "0.0.21"
+engine.version();                          // "0.0.22"
+engine.abiVersion();                       // 1 (SELAGRAPH_ABI_VERSION)
 engine.parse("~~ Scope\ntype: x.y\n");     // { ok: false, diagnostics: [...] }
 ```
 
@@ -46,32 +47,31 @@ engine's `selagraph::projections::TARGETS`: `json`, `yaml`, `xml`, `csv`,
 `text`, `jsonld`, `html`, `pdf`, `svg`, `epub`, `toml`, `lml`, `urn`, `rdf`,
 `mathml`, `latex`, `omml`, `openmath`, `cml`, `skos`, `rxl`, `niso-sts`,
 `jats`, `dita`, `s1000d`, `iirds`, `aas-json`, `linkml`, `shacl`, `owl`,
-`xliff`, `mermaid`, `plantuml`, `gml`. `epub` is a binary target: `render`
-returns its bytes as `output_hex`.
+`xliff`, `mermaid`, `plantuml`, `gml`, `ps`, `png` — 36 targets. `epub` and
+`png` are binary targets: `project` and `render` return their bytes as
+`output_hex`.
 
-`epub` is the only binary target. `project(source, "epub")` is served through
-the engine's `render` path and returns `{ ok: true, output: null, output_hex }`
-until the engine's binary project path lands
-([selagraph/selagraph-rs#179](https://github.com/selagraph/selagraph-rs/issues/179));
-the C ABI's `selagraph_project` returns a null pointer for non-UTF-8 output.
-The engine's own wasm browser bundle
-(`selagraph-wasm/browser.mjs`) lists the same targets except `epub` for the
-same reason; this package's `TARGETS` carries all 34 targets of
+The engine's own wasm browser bundle (`selagraph-wasm/browser.mjs`) lists the
+same 36 targets; this package's `TARGETS` matches it and
 `selagraph::projections::TARGETS`.
 
 ## Verbs
 
-Every wasm-exported C ABI verb is bound in both entries:
+Every Edition 1.0 C ABI verb of engine 0.0.21 is bound in both entries;
+engine 0.0.22's additive C ABI version contract is bound (`abiVersion()` and
+`ABI_VERSION`). Engine 0.0.22 also adds `selagraph_lock_options` and
+`selagraph_registry_*`, which are not yet wrapped here:
 
 | Verb | C ABI | Result |
 |---|---|---|
 | `version()` | `selagraph_version` | the engine version string |
+| `abiVersion()` | `selagraph_abi_version` | the C ABI major the engine implements (`1` for Edition 1.0) |
 | `parse(source)` | `selagraph_parse` | `{ ok: true }` or `{ ok: false, diagnostics }` |
 | `parseJson(source)` / `parse_json(source)` | `selagraph_parse_json` | `{ ok: true, graph }` or diagnostics |
 | `check(source)` | `selagraph_check` | `{ ok: true, diagnostics: [] }` or diagnostics |
 | `diagnostics(source)` | `selagraph_diagnostics` | parse recovery, then static check and evaluation |
 | `evaluate(source, options?)` | `selagraph_evaluate` | `{ ok: true, graph }` or diagnostics; options carry `limits` and `inputs` |
-| `project(source, target)` | `selagraph_project` (/ `selagraph_render` for the binary `epub`) | `{ ok: true, output }` or diagnostics; a binary target returns `{ ok: true, output: null, output_hex }` |
+| `project(source, target)` | `selagraph_project` | `{ ok: true, output }` or diagnostics; a binary target returns `{ ok: true, output: null, output_hex }` |
 | `diff(base, source)` | `selagraph_diff` | `{ ok: true, equal, diff }` (Extension 10) |
 | `merge(base, ours, theirs, policy?)` | `selagraph_merge` | `{ ok: true, conflicts, text, document }` or unresolved conflicts |
 | `review(base, source)` | `selagraph_review` | `{ ok: true, reviews }`, with `equal`/`diff` when a baseline is given |
@@ -117,13 +117,15 @@ unknown query) and no fabricated verdict.
 The package pins the engine release it embeds in `package.json`:
 
 ```json
-"selagraphEngineVersion": "0.0.21"
+"selagraphEngineVersion": "0.0.22"
 ```
 
 CI and the release workflow read that field and check out
-`selagraph/selagraph-rs` at `selagraph-v0.0.21`; the built wasm is verified to
-report that version (`npm run verify:engine`). The npm package version is
-independent of the engine version.
+`selagraph/selagraph-rs` at `selagraph-v0.0.22`; the built wasm is verified to
+report that version (`npm run verify:engine`) and C ABI major 1. The package
+version has the form `<engine major>.<engine minor>.<TypeScript runtime
+patch>`: `0.0.10` is engine major 0, engine minor 0, TypeScript runtime patch
+10.
 
 ## Development
 
@@ -140,18 +142,17 @@ The specification is the Core and Extension series at
 
 ## Status
 
-All engine C ABI verbs are bound in both the Node and browser entries against
-engine 0.0.21; the wasm is vendored at build/publish time. `TARGETS` is the
-engine's projection target table (34 targets, including the binary `epub`
-target) and both the table and the render path are covered by tests; when the
-engine source checkout is present (CI and the release workflow, or
-`SELAGRAPH_RS`) parity tests compare `TARGETS` against
-`selagraph::projections::TARGETS` and against the engine's wasm browser target
-list (`selagraph-wasm/browser.mjs`, which lists the same targets without
-`epub` until selagraph/selagraph-rs#179 lands). `project(source, "epub")` is
-served through the engine's `render` path — `output: null` and `output_hex` —
-for the same reason. The conformance suite runs in memory through
-`testFiles` / `test` (527 cases, the suite pinned by engine 0.0.21). On
+The Edition 1.0 C ABI verbs of engine 0.0.21 are bound in both the Node and
+browser entries against engine 0.0.22, together with engine 0.0.22's
+`selagraph_abi_version` contract (`ABI_VERSION` and `abiVersion()`); the wasm
+is vendored at build/publish time. `TARGETS` is the engine's projection target
+table (36 targets, including the binary `epub` and `png` targets) and both the
+table and the render path are covered by tests; when the engine source
+checkout is present (CI and the release workflow, or `SELAGRAPH_RS`) parity
+tests compare `TARGETS` against `selagraph::projections::TARGETS` and against
+the engine's wasm browser target list (`selagraph-wasm/browser.mjs`). The
+conformance suite runs in memory through `testFiles` / `test` (686 cases, the
+suite pinned by engine 0.0.22). On
 WebAssembly targets `protect` and `verifyChain` run the pure-Rust Extension 7
 protection pipeline, using the engine's `selagraph-secret-v1:` /
 `selagraph-public-v1:` key envelopes for cryptographic key material.
