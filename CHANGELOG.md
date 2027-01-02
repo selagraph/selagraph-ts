@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.0.10
+
+Engine 0.0.22.
+
+- Pin the engine to selagraph 0.0.22 (`selagraphEngineVersion`), the release
+  that ships the 686-case conformance suite.
+- Follow the engine version scheme: `0.0.10` is engine major 0, engine minor 0,
+  TypeScript runtime patch 10 (`enginemajor.engineminor.runtimepatch`).
+- Verify the engine's 36 projection targets: `TARGETS` is matched against
+  `selagraph::projections::TARGETS` (`projections.rs`) and the engine's wasm
+  browser target list (`selagraph-wasm/browser.mjs`), including `ps` and `png`.
+- Follow engine 0.0.22's binary project output path (`selagraph_project`
+  returns `output_hex` for binary targets `epub` and `png`) and its additive
+  projection matrix fields (`served`, `description`, `diagnostic` and
+  `reason`).
+- Bind the C ABI version contract: `ABI_VERSION` (1 for Edition 1.0),
+  `abiVersion()`, and a load-time refusal when the wasm reports another ABI
+  major.
+- Update the Node and browser tests, README, declarations and packed tarball
+  verification for engine 0.0.22 and the 686-case conformance suite.
+
 ## 0.0.9
 
 Engine 0.0.21.

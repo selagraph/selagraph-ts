@@ -4,7 +4,7 @@ import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { TARGETS, load } from "../src/index.mjs";
+import { ABI_VERSION, TARGETS, load } from "../src/index.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -37,6 +37,11 @@ function suiteFiles(directory, base = directory, files = {}) {
 test("the engine version is the pinned selagraphEngineVersion", () => {
   assert.match(engine.version(), /^\d+\.\d+\.\d+$/);
   assert.equal(engine.version(), packageJson.selagraphEngineVersion);
+});
+
+test("the runtime binds the engine's C ABI major", () => {
+  assert.equal(ABI_VERSION, 1);
+  assert.equal(engine.abiVersion(), ABI_VERSION);
 });
 
 test("TARGETS names the projection targets the engine serves", () => {
@@ -75,6 +80,8 @@ test("TARGETS names the projection targets the engine serves", () => {
     "mermaid",
     "plantuml",
     "gml",
+    "ps",
+    "png",
   ]);
 });
 
@@ -91,7 +98,7 @@ test(
     assert.ok(table, "the engine's TARGETS table is readable");
     const engineTargets = [...table[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     assert.deepEqual(TARGETS, engineTargets);
-    assert.equal(TARGETS.length, 34, "the engine serves 34 projection targets");
+    assert.equal(TARGETS.length, 36, "the engine serves 36 projection targets");
   },
 );
 
@@ -107,17 +114,10 @@ test(
     const list = source.match(/export const TARGETS = \[([\s\S]*?)\];/);
     assert.ok(list, "the engine's wasm browser TARGETS list is readable");
     const wasmTargets = [...list[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-    // The engine's wasm browser entry (selagraph-wasm/browser.mjs) currently
-    // omits the binary `epub` target: its C ABI cannot carry non-UTF-8 output
-    // yet (selagraph/selagraph-rs#179). Every other target must match, and
-    // once the engine list includes `epub` the two lists must be identical.
-    const expectedTargets = wasmTargets.includes("epub")
-      ? TARGETS
-      : TARGETS.filter((target) => target !== "epub");
     assert.deepEqual(
       wasmTargets,
-      expectedTargets,
-      "the engine wasm browser list serves the TARGETS (epub pending selagraph/selagraph-rs#179)",
+      TARGETS,
+      "the engine wasm browser list serves the TARGETS",
     );
   },
 );
@@ -236,8 +236,7 @@ test("every target in TARGETS is served by render", () => {
   assert.equal(epub.ok, true);
   assert.equal(epub.output, null);
   assert.ok(epub.output_hex.startsWith("504b0304"));
-  // project(epub) is served through the engine's render path until the
-  // engine's binary project path lands (selagraph/selagraph-rs#179).
+  // `project(epub)` uses the engine's binary project path from 0.0.22.
   const epubProjected = engine.project(source, "epub");
   assert.equal(epubProjected.ok, true);
   assert.equal(epubProjected.output, null);
@@ -262,8 +261,8 @@ test("matrix is empty without model declarations and lists installed models", ()
     assert.deepEqual(matrix, {
       ok: true,
       matrix: [
-        { type: "m.sample", model: "m", projection: "card", target: "html" },
-        { type: "m.sample", model: "m", projection: "data", target: "json" },
+        { type: "m.sample", model: "m", projection: "card", target: "html", served: true },
+        { type: "m.sample", model: "m", projection: "data", target: "json", served: true },
       ],
     });
   } finally {
@@ -731,12 +730,12 @@ test(
     const bypass = engine.testFiles(suiteFiles(process.env.SELAGRAPH_SUITE));
     assert.equal(bypass.ok, true, JSON.stringify(bypass));
     assert.equal(bypass.failed, 0, JSON.stringify(bypass.failures));
-    assert.ok(bypass.passed >= 527, `passed ${bypass.passed}`);
+    assert.ok(bypass.passed >= 686, `passed ${bypass.passed}`);
     assert.equal(typeof engine.test_files, "function");
 
     const result = engine.test(process.env.SELAGRAPH_SUITE);
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.failed, 0, JSON.stringify(result.failures));
-    assert.ok(result.passed >= 527, `passed ${result.passed}`);
+    assert.ok(result.passed >= 686, `passed ${result.passed}`);
   },
 );

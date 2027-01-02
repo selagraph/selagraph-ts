@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { initSync } from "../vendor/selagraph.js";
 import { createEngine } from "./engine.mjs";
 
-export { TARGETS } from "./engine.mjs";
+export { ABI_VERSION, TARGETS } from "./engine.mjs";
 
 // The suite files of a conformance directory as `relative path → text`; the
 // wasm build has no filesystem, so the suite is passed to the engine in memory.

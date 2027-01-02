@@ -1,10 +1,12 @@
 // TypeScript declarations for the Selagraph browser entry (`selagraph/browser`).
 // Every verb returns the engine's JSON result parsed into an object.
 
+/** The C ABI major this runtime binds (`SELAGRAPH_ABI_VERSION`). */
+export const ABI_VERSION: number;
+
 /** The projection targets the engine serves (selagraph::projections::TARGETS).
- * `epub` is a binary target: `render` (and `project`, served through `render`
- * until the engine's binary project path lands, selagraph/selagraph-rs#179)
- * returns its bytes as `output_hex`. */
+ * `epub` and `png` are binary targets: `project` and `render` return their
+ * bytes as `output_hex`. */
 export const TARGETS: readonly string[];
 
 /** A diagnostic: a stable code, a path, an optional slot and value, a message (R3). */
@@ -38,7 +40,7 @@ export type DiagnosticsResult = CheckResult;
 export type EvaluateResult = ParseJsonResult;
 
 /** The result of `project`: the projected text, or the binary bytes as
- * `output_hex` for a binary target such as `epub`. */
+ * `output_hex` for a binary target such as `epub` or `png`. */
 export type ProjectResult =
   | { ok: true; output: string | null; output_hex?: string; losses?: Loss[] }
   | { ok: false; diagnostics: Diagnostic[] };
@@ -54,6 +56,10 @@ export interface MatrixRow {
   model: string;
   projection: string;
   target: string;
+  served: boolean;
+  description?: string;
+  diagnostic?: string;
+  reason?: string;
 }
 
 /** The result of `matrix`: the projection matrix of the loaded models. */
@@ -451,6 +457,8 @@ export type EvaluatorCheckResult =
 export interface SelagraphEngine {
   /** The version of the engine. */
   version(): string;
+  /** The C ABI major the loaded engine implements (`1` for Edition 1.0). */
+  abiVersion(): number;
   /** Parse a document: `{ ok: true }` or `{ ok: false, diagnostics }`. */
   parse(source: string): ParseResult;
   /** Parse a document and return its model graph: `{ ok: true, graph }`. */
@@ -464,7 +472,7 @@ export interface SelagraphEngine {
   /** Evaluate a document: the evaluated graph, or diagnostics. */
   evaluate(source: string, options?: unknown): EvaluateResult;
   /** Project a document to a target (see `TARGETS`); a binary target
-   * (`epub`) returns its bytes as `output_hex`. */
+   * (`epub`, `png`) returns its bytes as `output_hex`. */
   project(source: string, target: string): ProjectResult;
   /** The semantic diff of two documents (Extension 10). */
   diff(base: string, source: string): DiffResult;

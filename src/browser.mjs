@@ -12,9 +12,9 @@
 // browser, pass the URL of `selagraph.wasm`, or nothing to fetch the vendored
 // `vendor/selagraph.wasm`.
 
-import { createEngine, readCString, writeCString, TARGETS } from "./engine.mjs";
+import { ABI_VERSION, createEngine, readCString, writeCString, TARGETS } from "./engine.mjs";
 
-export { createEngine, readCString, writeCString, TARGETS };
+export { ABI_VERSION, createEngine, readCString, writeCString, TARGETS };
 
 // The raw wasm32 build of the C ABI carries the wasm-bindgen runtime linked
 // into it by its dependencies: a handful of imports the C ABI entry points
